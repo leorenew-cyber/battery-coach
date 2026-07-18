@@ -232,9 +232,25 @@
 
   <!-- ===================== HISTORY ===================== -->
   <section class="panel" id="history">
-    <div class="card">
-      <h2>점검 이력</h2>
-      <p class="sub">Supabase에 저장된 진단 기록입니다. (최근 100건)</p>
+    <!-- 로그아웃 상태: 로그인 폼 -->
+    <div class="card" id="login_box">
+      <h2>🔒 직원 로그인</h2>
+      <p class="sub">진단 계산기는 로그인 없이 사용할 수 있습니다. 결과 저장과 점검 이력 조회만 직원 로그인이 필요합니다.</p>
+      <label>이메일</label>
+      <input id="login_email" type="email" autocomplete="username" placeholder="staff@example.com">
+      <label>비밀번호</label>
+      <input id="login_pw" type="password" autocomplete="current-password" placeholder="비밀번호">
+      <button class="btn" onclick="doLogin()">로그인</button>
+      <div id="login_msg" style="color:var(--bad);font-size:13px;margin-top:10px"></div>
+    </div>
+
+    <!-- 로그인 상태: 이력 -->
+    <div class="card" id="hist_box" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <h2 style="margin:0">점검 이력</h2>
+        <button class="tab" onclick="doLogout()" style="flex:none">로그아웃</button>
+      </div>
+      <p class="sub" id="hist_user" style="margin-top:6px"></p>
       <div class="cloud"><span class="dot" id="hist_dot"></span><span id="hist_status">연결 확인 중…</span></div>
       <button class="btn sec" onclick="loadHistory()" style="margin-top:0">🔄 새로고침</button>
       <div style="overflow-x:auto;margin-top:12px">
@@ -258,8 +274,42 @@ document.getElementById('tabs').addEventListener('click', e=>{
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
   b.classList.add('on');
   document.getElementById(b.dataset.t).classList.add('on');
-  if(b.dataset.t==='history') loadHistory();
+  if(b.dataset.t==='history') applyAuth();
 });
+
+/* ---------- 직원 로그인 (Supabase Auth) ---------- */
+let currentUser=null;
+async function initAuth(){
+  if(!sb){ applyAuth(); return; }
+  try{
+    const {data}=await sb.auth.getSession();
+    currentUser=data.session?data.session.user:null;
+    sb.auth.onAuthStateChange((_e,session)=>{ currentUser=session?session.user:null; applyAuth(); });
+  }catch(e){}
+  applyAuth();
+}
+function applyAuth(){
+  const lb=document.getElementById('login_box'), hb=document.getElementById('hist_box');
+  if(!lb||!hb) return;
+  if(currentUser){
+    lb.style.display='none'; hb.style.display='block';
+    document.getElementById('hist_user').textContent='로그인: '+currentUser.email;
+    loadHistory();
+  }else{
+    lb.style.display='block'; hb.style.display='none';
+  }
+}
+async function doLogin(){
+  const email=document.getElementById('login_email').value.trim();
+  const pw=document.getElementById('login_pw').value;
+  const msg=document.getElementById('login_msg'); msg.textContent='';
+  if(!email||!pw){ msg.textContent='이메일과 비밀번호를 입력하세요.'; return; }
+  if(!sb){ msg.textContent='Supabase에 연결되지 않았습니다.'; return; }
+  const {error}=await sb.auth.signInWithPassword({email,password:pw});
+  if(error){ msg.textContent='로그인 실패: '+error.message; return; }
+  document.getElementById('login_pw').value='';
+}
+async function doLogout(){ if(sb) await sb.auth.signOut(); }
 
 /* ---------- Supabase 연결 ---------- */
 const SB_URL='https://ujpxjezfnzdarrsxlgwh.supabase.co';
@@ -277,6 +327,7 @@ async function saveRecord(rec){
   return true;
 }
 async function saveSOH(){
+  if(!currentUser){ alert('저장은 직원 로그인 후 이용할 수 있습니다.\n[점검 이력] 탭에서 로그인하세요.'); return; }
   if(_lastSOH===null){ alert('먼저 건강도를 계산하세요.'); return; }
   const rec={
     customer:(document.getElementById('soh_cust').value.trim())||null,
@@ -286,6 +337,7 @@ async function saveSOH(){
   if(await saveRecord(rec)){ alert('✅ 저장되었습니다.'); ['soh_cust','soh_veh','soh_memo'].forEach(id=>document.getElementById(id).value=''); }
 }
 async function saveBalance(){
+  if(!currentUser){ alert('저장은 직원 로그인 후 이용할 수 있습니다.\n[점검 이력] 탭에서 로그인하세요.'); return; }
   if(_lastDev===null){ alert('먼저 편차를 분석하세요.'); return; }
   const rec={
     customer:(document.getElementById('bal_cust').value.trim())||null,
@@ -494,6 +546,9 @@ function calcBalance(){
     flags.innerHTML='<div style="font-size:13px;color:var(--good)">모든 셀이 허용 편차 이내입니다. ✅</div>';
   }
 }
+
+/* ---------- 시작 시 로그인 상태 확인 ---------- */
+initAuth();
 </script>
 </body>
 </html>
