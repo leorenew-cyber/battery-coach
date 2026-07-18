@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>배터리코치 · HEV 배터리 진단 도구</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#1c2530; --muted:#64748b;
+    --line:#e2e8f0; --brand:#0f9d58; --brand-d:#0b7c45;
+    --warn:#e8a400; --bad:#e04f4f; --good:#0f9d58; --info:#2b7de9;
+    --chip:#eef2f6; --shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f141a; --card:#161d26; --ink:#e6edf3; --muted:#93a2b3;
+      --line:#26313d; --chip:#1e2731; --shadow:0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",-apple-system,"Malgun Gothic",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--brand)}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 64px}
+  header{display:flex;align-items:center;gap:12px;padding:18px 4px 8px}
+  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand-d));
+    display:grid;place-items:center;color:#fff;font-size:22px;flex:none}
+  header h1{font-size:20px;margin:0;letter-spacing:-.3px}
+  header p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+  /* tabs */
+  .tabs{display:flex;gap:6px;margin:18px 0 16px;overflow-x:auto;padding-bottom:4px}
+  .tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);
+    padding:9px 14px;border-radius:999px;font-size:13.5px;font-weight:600;cursor:pointer;
+    white-space:nowrap;transition:.15s}
+  .tab:hover{color:var(--ink)}
+  .tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  /* card */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+  .card h2{font-size:17px;margin:0 0 4px;letter-spacing:-.2px}
+  .card .sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+  .panel{display:none}
+  .panel.on{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  /* form */
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+  .hint{font-weight:400;color:var(--muted);font-size:12px}
+  input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+    background:var(--bg);color:var(--ink);font-size:14.5px;font-family:inherit}
+  input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:560px){.row{grid-template-columns:1fr}}
+  .btn{margin-top:18px;width:100%;padding:12px;border:none;border-radius:11px;
+    background:var(--brand);color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--brand-d)}
+  .btn.sec{background:var(--chip);color:var(--ink);margin-top:8px}
+  /* result */
+  .result{margin-top:18px;padding:16px;border-radius:12px;background:var(--bg);
+    border:1px solid var(--line);display:none}
+  .result.show{display:block;animation:fade .25s}
+  .gauge{height:14px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+  .gauge > i{display:block;height:100%;border-radius:999px;transition:width .6s ease}
+  .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1}
+  .grade{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;color:#fff}
+  .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .kv:last-child{border-bottom:none}
+  .kv b{font-weight:700}
+  .tag{display:inline-block;background:var(--chip);color:var(--muted);font-size:11.5px;
+    font-weight:700;padding:3px 9px;border-radius:999px;margin:0 4px 4px 0}
+  .note{font-size:12.5px;color:var(--muted);margin-top:14px;padding:10px 12px;
+    background:var(--chip);border-radius:10px;border-left:3px solid var(--warn)}
+  ul.causes{margin:8px 0 0;padding:0;list-style:none}
+  ul.causes li{padding:11px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--bg)}
+  ul.causes li .h{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+  ul.causes li .d{font-size:13px;color:var(--muted);margin-top:3px}
+  .pill{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;color:#fff;flex:none}
+  .checklist{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .checklist label{display:flex;align-items:center;gap:7px;margin:0;font-weight:500;font-size:13.5px;
+    background:var(--bg);border:1px solid var(--line);padding:8px 12px;border-radius:10px;cursor:pointer}
+  .checklist input{width:auto}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .cellgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:6px}
+  .cellgrid .c{position:relative}
+  .cellgrid input{text-align:center;padding:8px 4px;font-size:13px}
+  .cellgrid .lb{position:absolute;top:-8px;left:8px;font-size:10px;background:var(--card);
+    padding:0 4px;color:var(--muted);font-weight:700}
+  footer{text-align:center;font-size:12px;color:var(--muted);margin-top:24px}
+  .disc{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🔋</div>
+    <div>
+      <h1>HEV 배터리 진단 도구</h1>
+      <p>배터리코치 · 하이브리드 배터리팩 셀프 점검</p>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-t="soh">SOH·수명 추정</button>
+    <button class="tab" data-t="symptom">증상 → 원인</button>
+    <button class="tab" data-t="vehicle">차종별 정보</button>
+    <button class="tab" data-t="balance">셀 밸런싱</button>
+  </nav>
+
+  <!-- ===================== SOH ===================== -->
+  <section class="panel on" id="soh">
+    <div class="card">
+      <h2>배터리 건강도(SOH) & 잔여 수명 추정</h2>
+      <p class="sub">정격 용량 대비 현재 용량으로 배터리 건강 상태를 계산합니다.</p>
+
+      <div class="row">
+        <div>
+          <label>정격(초기) 용량 <span class="hint">Ah</span></label>
+          <input id="s_rated" type="number" step="0.1" placeholder="예: 6.5">
+        </div>
+        <div>
+          <label>현재 측정 용량 <span class="hint">Ah</span></label>
+          <input id="s_now" type="number" step="0.1" placeholder="예: 5.2">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>누적 주행거리 <span class="hint">km</span></label>
+          <input id="s_km" type="number" step="1000" placeholder="예: 180000">
+        </div>
+        <div>
+          <label>사용 연수 <span class="hint">년</span></label>
+          <input id="s_year" type="number" step="0.5" placeholder="예: 8">
+        </div>
+      </div>
+      <button class="btn" onclick="calcSOH()">건강도 계산하기</button>
+
+      <div class="result" id="soh_out">
+        <div style="display:flex;align-items:baseline;gap:10px">
+          <span class="big" id="soh_val">–</span>
+          <span style="font-size:16px;color:var(--muted)">% SOH</span>
+          <span class="grade" id="soh_grade" style="margin-left:auto"></span>
+        </div>
+        <div class="gauge"><i id="soh_bar" style="width:0"></i></div>
+        <div class="kv"><span>상태 판정</span><b id="soh_state">–</b></div>
+        <div class="kv"><span>연간 평균 열화율(추정)</span><b id="soh_rate">–</b></div>
+        <div class="kv"><span>SOH 70% 도달까지(추정)</span><b id="soh_life">–</b></div>
+        <div class="note" id="soh_advice"></div>
+      </div>
+    </div>
+    <p class="disc">※ 본 계산은 참고용 추정값입니다. 정확한 진단은 전용 장비(용량 측정·내부저항 측정)와 전문가 점검이 필요합니다.</p>
+  </section>
+
+  <!-- ===================== SYMPTOM ===================== -->
+  <section class="panel" id="symptom">
+    <div class="card">
+      <h2>증상으로 원인 찾기</h2>
+      <p class="sub">겪고 있는 증상을 모두 선택하면 예상 원인과 조치를 안내합니다.</p>
+      <div class="checklist" id="symptom_list"></div>
+      <button class="btn" onclick="analyzeSymptom()">원인 분석하기</button>
+      <div class="result" id="sym_out">
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px">예상 원인 (가능성 높은 순)</div>
+        <ul class="causes" id="sym_causes"></ul>
+        <div class="note">증상이 여러 개 겹칠수록 셀/모듈 열화 가능성이 높습니다. 경고등이 켜진 경우 무리한 주행을 피하고 점검을 받으세요.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== VEHICLE ===================== -->
+  <section class="panel" id="vehicle">
+    <div class="card">
+      <h2>차종별 배터리 정보</h2>
+      <p class="sub">대표 HEV 차종의 배터리 사양과 특성입니다.</p>
+      <label>차종 선택</label>
+      <select id="v_sel" onchange="showVehicle()"></select>
+      <div class="result show" id="veh_out" style="margin-top:14px"></div>
+    </div>
+    <p class="disc">※ 사양은 대표값이며 연식·트림에 따라 다를 수 있습니다. 정확한 값은 차량 매뉴얼을 확인하세요.</p>
+  </section>
+
+  <!-- ===================== BALANCE ===================== -->
+  <section class="panel" id="balance">
+    <div class="card">
+      <h2>셀·모듈 밸런싱 점검</h2>
+      <p class="sub">각 셀(모듈)의 전압을 입력하면 편차와 불량 의심 셀을 찾아줍니다.</p>
+      <div class="row">
+        <div>
+          <label>셀(모듈) 개수 <span class="hint">2~40</span></label>
+          <input id="b_count" type="number" min="2" max="40" value="14">
+        </div>
+        <div>
+          <label>허용 편차 기준 <span class="hint">V</span></label>
+          <input id="b_thr" type="number" step="0.01" value="0.20">
+        </div>
+      </div>
+      <button class="btn sec" onclick="buildCells()">입력칸 만들기</button>
+      <div class="cellgrid" id="b_cells"></div>
+      <button class="btn" onclick="calcBalance()" style="margin-top:14px">편차 분석하기</button>
+      <div class="result" id="bal_out">
+        <div class="kv"><span>평균 전압</span><b id="bal_avg">–</b></div>
+        <div class="kv"><span>최고 / 최저</span><b id="bal_mm">–</b></div>
+        <div class="kv"><span>최대 편차 (Max−Min)</span><b id="bal_dev">–</b></div>
+        <div class="kv"><span>판정</span><b id="bal_state">–</b></div>
+        <div id="bal_flags" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <p class="disc">※ 셀 화학(NiMH/리튬)에 따라 정상 전압 범위가 다릅니다. 리튬 셀은 과방전(2.5V 이하)·과충전(4.2V 이상) 시 위험할 수 있습니다.</p>
+  </section>
+
+  <footer>🔋 배터리코치 HEV 배터리 진단 도구 · 셀프 점검 참고용</footer>
+</div>
+
+<script>
+/* ---------- 탭 전환 ---------- */
+document.getElementById('tabs').addEventListener('click', e=>{
+  const b=e.target.closest('.tab'); if(!b) return;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  b.classList.add('on');
+  document.getElementById(b.dataset.t).classList.add('on');
+});
+
+/* ---------- 1. SOH ---------- */
+function calcSOH(){
+  const rated=parseFloat(document.getElementById('s_rated').value);
+  const now=parseFloat(document.getElementById('s_now').value);
+  const km=parseFloat(document.getElementById('s_km').value)||0;
+  const yr=parseFloat(document.getElementById('s_year').value)||0;
+  if(!rated||!now||now<=0||rated<=0){ alert('정격 용량과 현재 용량을 입력하세요.'); return; }
+  let soh=(now/rated)*100;
+  soh=Math.max(0,Math.min(120,soh));
+  const out=document.getElementById('soh_out'); out.classList.add('show');
+  document.getElementById('soh_val').textContent=soh.toFixed(1);
+
+  let grade,color,state,advice;
+  if(soh>=90){grade='우수';color='var(--good)';state='정상 · 신품에 가까움';advice='배터리 상태가 매우 양호합니다. 정기 점검만 유지하세요.';}
+  else if(soh>=80){grade='양호';color='var(--good)';state='정상 사용 범위';advice='아직 충분히 사용 가능합니다. 연 1회 상태 점검을 권장합니다.';}
+  else if(soh>=70){grade='주의';color='var(--warn)';state='열화 진행 · 관찰 필요';advice='연비 저하가 느껴질 수 있습니다. 셀 밸런싱 점검과 냉각 시스템 청소를 권장합니다.';}
+  else if(soh>=60){grade='경고';color='var(--warn)';state='성능 저하 뚜렷';advice='출력·연비 저하가 예상됩니다. 정밀 진단 후 리컨디셔닝 또는 모듈 교체를 검토하세요.';}
+  else {grade='위험';color='var(--bad)';state='교체/재생 필요';advice='배터리 수명이 다한 상태에 가깝습니다. 팩 재생 또는 교체가 필요합니다.';}
+
+  const g=document.getElementById('soh_grade'); g.textContent=grade; g.style.background=color;
+  const bar=document.getElementById('soh_bar');
+  bar.style.width=Math.min(100,soh)+'%'; bar.style.background=color;
+  document.getElementById('soh_state').textContent=state;
+
+  // 열화율/수명 추정
+  const loss=100-soh;
+  let rate=null;
+  if(yr>0 && loss>0) rate=loss/yr;
+  if(rate){
+    document.getElementById('soh_rate').textContent='약 '+rate.toFixed(2)+' %p / 년';
+    if(soh>70){
+      const remain=(soh-70)/rate;
+      document.getElementById('soh_life').textContent='약 '+remain.toFixed(1)+'년 후';
+    } else {
+      document.getElementById('soh_life').textContent='이미 70% 이하';
+    }
+  } else {
+    document.getElementById('soh_rate').textContent='사용 연수 입력 시 계산';
+    document.getElementById('soh_life').textContent='–';
+  }
+  let extra='';
+  if(km>0) extra=' (누적 '+km.toLocaleString()+'km)';
+  document.getElementById('soh_advice').textContent=advice+extra;
+}
+
+/* ---------- 2. 증상 → 원인 ---------- */
+const SYMPTOMS=[
+  {id:'warn',   t:'하이브리드 경고등 점등'},
+  {id:'mpg',    t:'연비 급감'},
+  {id:'power',  t:'출력/가속 저하'},
+  {id:'ev',     t:'EV(전기)모드 안 됨'},
+  {id:'gauge',  t:'배터리 게이지 요동'},
+  {id:'fan',    t:'냉각팬 소음 증가'},
+  {id:'start',  t:'시동 불량'},
+  {id:'chargefast', t:'충·방전 반복(급충전)'},
+];
+const CAUSES={
+  cell:{h:'셀/모듈 열화',lv:'high',d:'일부 셀 용량 저하로 팩 전체 성능이 떨어진 상태. 밸런싱·전압 점검 필요.'},
+  balance:{h:'셀 밸런스 불균형',lv:'high',d:'셀 간 전압 편차가 커져 BMS가 충·방전을 제한. 리밸런싱으로 개선 가능한 경우 많음.'},
+  cooling:{h:'냉각 시스템 막힘',lv:'mid',d:'냉각 필터·팬 먼지로 배터리 과열 → 열화 가속. 필터 청소가 1순위 점검.'},
+  bms:{h:'BMS/제어 로직 오류',lv:'mid',d:'배터리 관리 시스템·ECU 오류 또는 학습값 오류. 진단기 코드 확인 필요.'},
+  contact:{h:'접촉/케이블 불량',lv:'low',d:'버스바·커넥터 접촉 저항 증가. 체결 상태와 부식 점검.'},
+  sensor:{h:'전압/온도 센서 오류',lv:'low',d:'센서 값 오류로 게이지가 비정상 표시. 센서·배선 점검.'},
+};
+const MAP={
+  warn:['cell','bms','balance'],
+  mpg:['cell','cooling','balance'],
+  power:['cell','balance','cooling'],
+  ev:['cell','balance','bms'],
+  gauge:['balance','sensor','cell'],
+  fan:['cooling','sensor'],
+  start:['cell','contact','bms'],
+  chargefast:['balance','cell','sensor'],
+};
+(function initSym(){
+  const box=document.getElementById('symptom_list');
+  box.innerHTML=SYMPTOMS.map(s=>
+    `<label><input type="checkbox" value="${s.id}">${s.t}</label>`).join('');
+})();
+function analyzeSymptom(){
+  const sel=[...document.querySelectorAll('#symptom_list input:checked')].map(i=>i.value);
+  if(!sel.length){ alert('증상을 하나 이상 선택하세요.'); return; }
+  const score={};
+  sel.forEach(s=>MAP[s].forEach((c,i)=>{ score[c]=(score[c]||0)+(3-i); }));
+  const ranked=Object.entries(score).sort((a,b)=>b[1]-a[1]);
+  const max=ranked[0][1];
+  const out=document.getElementById('sym_out'); out.classList.add('show');
+  const ul=document.getElementById('sym_causes');
+  const lvColor={high:'var(--bad)',mid:'var(--warn)',low:'var(--info)'};
+  const lvText={high:'가능성 높음',mid:'가능성 중간',low:'가능성 낮음'};
+  ul.innerHTML=ranked.map(([k,v])=>{
+    const c=CAUSES[k];
+    const rel=v/max;
+    const lv=rel>=0.7?'high':rel>=0.4?'mid':'low';
+    return `<li><div class="h"><span class="pill" style="background:${lvColor[lv]}">${lvText[lv]}</span>${c.h}</div>
+      <div class="d">${c.d}</div></li>`;
+  }).join('');
+}
+
+/* ---------- 3. 차종별 정보 ---------- */
+const VEHICLES=[
+  {n:'토요타 프리우스 (3·4세대)',type:'니켈수소(NiMH)',v:'201.6 V',cap:'6.5 Ah',cells:'168셀 / 28모듈',
+   note:'내구성 우수하나 장기 사용 시 모듈 편차 발생. 냉각 필터 관리가 수명에 큰 영향.'},
+  {n:'현대 아이오닉 하이브리드',type:'리튬이온 폴리머',v:'240 V',cap:'1.56 kWh',cells:'64셀',
+   note:'리튬 팩으로 에너지밀도 높음. 셀 밸런싱과 BMS 상태 점검이 핵심.'},
+  {n:'기아 니로 하이브리드',type:'리튬이온 폴리머',v:'240 V',cap:'1.56 kWh',cells:'64셀',
+   note:'아이오닉과 동일 계열 팩. 트렁크 하부 위치, 냉각 통로 이물질 주의.'},
+  {n:'현대 쏘나타 하이브리드',type:'리튬이온 폴리머',v:'270 V',cap:'1.76 kWh',cells:'72셀',
+   note:'중형 세단용 대용량 팩. 고전압 커넥터 체결·절연 점검 권장.'},
+  {n:'렉서스 ES300h',type:'니켈수소(NiMH)',v:'244.8 V',cap:'6.5 Ah',cells:'204셀 / 34모듈',
+   note:'프리우스 계열 NiMH. 안정적이나 노후 시 모듈 단위 재생이 흔함.'},
+  {n:'혼다 어코드 하이브리드',type:'리튬이온',v:'259.2 V',cap:'약 1.3 kWh',cells:'72셀',
+   note:'i-MMD 시스템. IPU 냉각팬·에어필터 청소가 성능 유지에 중요.'},
+];
+(function initVeh(){
+  const sel=document.getElementById('v_sel');
+  sel.innerHTML=VEHICLES.map((v,i)=>`<option value="${i}">${v.n}</option>`).join('');
+  showVehicle();
+})();
+function showVehicle(){
+  const v=VEHICLES[+document.getElementById('v_sel').value];
+  document.getElementById('veh_out').innerHTML=`
+    <div class="kv"><span>배터리 종류</span><b>${v.type}</b></div>
+    <div class="kv"><span>공칭 전압</span><b>${v.v}</b></div>
+    <div class="kv"><span>용량</span><b>${v.cap}</b></div>
+    <div class="kv"><span>셀 구성</span><b>${v.cells}</b></div>
+    <div style="margin-top:12px">
+      <span class="tag">정비 포인트</span>
+      <div style="font-size:13.5px;color:var(--muted);margin-top:4px">${v.note}</div>
+    </div>`;
+}
+
+/* ---------- 4. 셀 밸런싱 ---------- */
+function buildCells(){
+  let n=parseInt(document.getElementById('b_count').value)||0;
+  n=Math.max(2,Math.min(40,n));
+  document.getElementById('b_count').value=n;
+  const grid=document.getElementById('b_cells');
+  let h='';
+  for(let i=1;i<=n;i++){
+    h+=`<div class="c"><span class="lb">#${i}</span>
+      <input type="number" step="0.001" class="cell" placeholder="V"></div>`;
+  }
+  grid.innerHTML=h;
+}
+buildCells();
+function calcBalance(){
+  const inputs=[...document.querySelectorAll('#b_cells .cell')];
+  const vals=inputs.map(i=>parseFloat(i.value)).filter(v=>!isNaN(v));
+  if(vals.length<2){ alert('셀 전압을 2개 이상 입력하세요.'); return; }
+  const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+  const max=Math.max(...vals), min=Math.min(...vals);
+  const dev=max-min;
+  const thr=parseFloat(document.getElementById('b_thr').value)||0.2;
+  const out=document.getElementById('bal_out'); out.classList.add('show');
+  document.getElementById('bal_avg').textContent=avg.toFixed(3)+' V';
+  document.getElementById('bal_mm').textContent=max.toFixed(3)+' / '+min.toFixed(3)+' V';
+  const devEl=document.getElementById('bal_dev');
+  devEl.textContent=dev.toFixed(3)+' V';
+  const st=document.getElementById('bal_state');
+  if(dev<=thr*0.5){ st.textContent='양호 · 균형 상태'; st.style.color='var(--good)'; }
+  else if(dev<=thr){ st.textContent='주의 · 편차 관찰'; st.style.color='var(--warn)'; }
+  else { st.textContent='불량 의심 · 리밸런싱 필요'; st.style.color='var(--bad)'; }
+
+  // 이상 셀 표시
+  const flags=document.getElementById('bal_flags');
+  const bad=[];
+  inputs.forEach((inp,idx)=>{
+    const v=parseFloat(inp.value);
+    inp.style.borderColor='';
+    if(isNaN(v))return;
+    if(Math.abs(v-avg)>thr){ bad.push('#'+(idx+1)); inp.style.borderColor='var(--bad)'; }
+  });
+  if(bad.length){
+    flags.innerHTML='<div style="font-size:13px"><b style="color:var(--bad)">편차 초과 셀:</b> '
+      +bad.join(', ')+' — 평균 대비 '+thr+'V 이상 벗어남. 해당 셀/모듈 정밀 점검 권장.</div>';
+  } else {
+    flags.innerHTML='<div style="font-size:13px;color:var(--good)">모든 셀이 허용 편차 이내입니다. ✅</div>';
+  }
+}
+</script>
+</body>
+</html>

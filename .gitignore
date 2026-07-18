@@ -1,0 +1,10 @@
+# Claude Code 로컬 설정
+.claude/settings.local.json
+
+# OS
+Thumbs.db
+.DS_Store
+
+# 편집기
+.vscode/
+.idea/
