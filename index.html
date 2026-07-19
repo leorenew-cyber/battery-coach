@@ -48,6 +48,18 @@
   input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
     background:var(--bg);color:var(--ink);font-size:14.5px;font-family:inherit}
   input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+  input[type=range]{padding:0;height:34px;border:none;background:transparent;accent-color:var(--brand)}
+  input[type=range]:focus{outline:none}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .legend i{width:11px;height:11px;border-radius:3px;flex:none;display:inline-block}
+  .modebtns{display:flex;gap:8px;margin-top:2px}
+  .modebtns .tab{flex:1;text-align:center;justify-content:center}
+  .chain{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media (max-width:560px){.chain{grid-template-columns:1fr}}
+  .chain div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .chain b{display:block;font-size:13.5px;margin-bottom:3px}
+  .chain span{font-size:12.5px;color:var(--muted);line-height:1.5}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media (max-width:560px){.row{grid-template-columns:1fr}}
   .btn{margin-top:18px;width:100%;padding:12px;border:none;border-radius:11px;
@@ -115,6 +127,8 @@
     <button class="tab" data-t="symptom">증상 → 원인</button>
     <button class="tab" data-t="vehicle">차종별 정보</button>
     <button class="tab" data-t="balance">셀 밸런싱</button>
+    <button class="tab" data-t="degrade">열화 시뮬레이션</button>
+    <button class="tab" data-t="swell">고율방전·스웰링</button>
     <button class="tab" data-t="history">점검 이력</button>
   </nav>
 
@@ -230,6 +244,120 @@
     <p class="disc">※ 셀 화학(NiMH/리튬)에 따라 정상 전압 범위가 다릅니다. 리튬 셀은 과방전(2.5V 이하)·과충전(4.2V 이상) 시 위험할 수 있습니다.</p>
   </section>
 
+  <!-- ===================== DEGRADE ===================== -->
+  <section class="panel" id="degrade">
+    <div class="card">
+      <h2>극판 열화 시뮬레이션</h2>
+      <p class="sub">SOH·온도·충전 속도에 따라 리튬 폴리머 셀 극판에서 일어나는 열화(SEI 성장·리튬 손실·활물질 손실·리튬 플레이팅)를 시각화합니다.</p>
+
+      <div class="row">
+        <div>
+          <label>SOH <span class="hint" id="d_soh_out">85 %</span></label>
+          <input id="d_soh" type="range" min="55" max="100" step="1" value="85">
+        </div>
+        <div>
+          <label>배터리 온도 <span class="hint" id="d_temp_out">25 ℃</span></label>
+          <input id="d_temp" type="range" min="-10" max="45" step="1" value="25">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>충·방전 속도 <span class="hint" id="d_crate_out">1.0 C</span></label>
+          <input id="d_crate" type="range" min="0.5" max="3" step="0.1" value="1">
+        </div>
+        <div>
+          <label>동작 모드</label>
+          <div class="modebtns">
+            <button class="tab on" id="d_mode_c" onclick="setDegMode('charge')">⚡ 충전</button>
+            <button class="tab" id="d_mode_d" onclick="setDegMode('discharge')">🔌 방전</button>
+          </div>
+        </div>
+      </div>
+      <button class="btn sec" onclick="loadSOHtoSim()">📥 SOH 탭 계산값 불러오기</button>
+
+      <div style="margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)">
+        <canvas id="d_canvas" role="img" aria-label="리튬 폴리머 셀 단면: 양극 NMC와 음극 흑연 사이 리튬 이온 이동, SEI 피막, 리튬 플레이팅, 활물질 손실을 보여주는 애니메이션"></canvas>
+      </div>
+      <div class="legend">
+        <span><i style="background:#1D9E75"></i>Li⁺ 이온 (이동 가능)</span>
+        <span><i style="background:#EF9F27"></i>SEI 피막 (Li 소모·저항↑)</span>
+        <span><i style="background:#9aa4ad"></i>리튬 플레이팅 (금속 석출)</span>
+        <span><i style="background:#B4B2A9;border-radius:50%"></i>비활성 양극 입자 (LAM)</span>
+      </div>
+
+      <div class="result show" style="margin-top:14px">
+        <div class="kv"><span>SOC (현재 충전상태)</span><b id="d_soc">50 %</b></div>
+        <div class="kv"><span>내부저항 (신품 대비)</span><b id="d_res">–</b></div>
+        <div class="kv"><span>SEI 피막 두께 (추정)</span><b id="d_sei">–</b></div>
+        <div class="kv"><span>리튬 인벤토리 손실 (LLI)</span><b id="d_lli">–</b></div>
+        <div class="kv"><span>활물질 손실 (LAM)</span><b id="d_lam">–</b></div>
+        <div class="kv"><span>부하 시 전압강하 (셀당)</span><b id="d_sag">–</b></div>
+        <div class="kv"><span>리튬 플레이팅 위험</span><b id="d_plate">–</b></div>
+        <div class="note" id="d_diag"></div>
+      </div>
+    </div>
+    <p class="disc">※ 교육용 단순화 모델입니다. 실제 열화는 사용 이력·화학 조성·BMS 제어에 따라 다르며, 정확한 상태는 전용 장비 진단이 필요합니다.</p>
+  </section>
+
+  <!-- ===================== SWELL ===================== -->
+  <section class="panel" id="swell">
+    <div class="card">
+      <h2>고율 방전 → 발열 → 가스 발생(스웰링) 시뮬레이션</h2>
+      <p class="sub">현대·기아 1세대 HEV 리튬 폴리머 셀(5.3Ah, 미국 DOE/INL 시험 기준 최대 방전 40C·충전 30C, 10초 펄스)이
+        고율 방전 시 왜 뜨거워지고, 왜 가스가 차서 부푸는지를 보여줍니다.</p>
+
+      <div class="row">
+        <div>
+          <label>방전 C-rate <span class="hint" id="w_crate_out">5 C (27 A)</span></label>
+          <input id="w_crate" type="range" min="1" max="40" step="1" value="5">
+        </div>
+        <div>
+          <label>방전 방식</label>
+          <div class="modebtns">
+            <button class="tab on" id="w_mode_p" onclick="setSwMode('pulse')">실차 펄스 (10초)</button>
+            <button class="tab" id="w_mode_c" onclick="setSwMode('cont')">연속 방전</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div><button class="btn sec" id="w_play" onclick="swPlay()" style="margin-top:8px">⏸ 일시정지</button></div>
+        <div><button class="btn sec" onclick="swReset()" style="margin-top:8px">🔄 리셋</button></div>
+      </div>
+
+      <div style="margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)">
+        <canvas id="w_canvas" role="img" aria-label="파우치 셀 단면: 고율 방전으로 발열이 커지면 전해질이 분해되어 가스가 생기고 파우치가 부풀어 오르는 애니메이션. 오른쪽에 온도 게이지."></canvas>
+      </div>
+      <div class="legend">
+        <span><i style="background:#EF9F27"></i>발생 가스 (CO₂·CO 등)</span>
+        <span><i style="background:#e04f4f"></i>발열 (I²R 줄열)</span>
+        <span><i style="background:#7d8a96"></i>파우치 외장재</span>
+        <span><i style="background:#2b7de9"></i>극판 적층 (전극+분리막)</span>
+      </div>
+
+      <div class="result show" style="margin-top:14px">
+        <div class="kv"><span>방전 전류</span><b id="w_amp">–</b></div>
+        <div class="kv"><span>발열량 (I²R)</span><b id="w_heat">–</b></div>
+        <div class="kv"><span>셀 온도</span><b id="w_temp">–</b></div>
+        <div class="kv"><span>내부저항 (스웰링 반영)</span><b id="w_res">–</b></div>
+        <div class="kv"><span>누적 가스량 (상대)</span><b id="w_gas">–</b></div>
+        <div class="kv"><span>위험 단계</span><b id="w_stage">–</b></div>
+        <div class="note" id="w_diag"></div>
+      </div>
+
+      <div style="margin-top:16px">
+        <label style="margin-bottom:8px">부푸는 원리 — 악순환 사슬</label>
+        <div class="chain">
+          <div><b>① 고율 방전</b><span>212A(40C)급 대전류가 흐르면 내부저항에서 열이 발생 (P=I²R)</span></div>
+          <div><b>② 온도 상승</b><span>냉각이 못 따라가면 셀 온도가 계속 올라감 (연속 방전 시 급격)</span></div>
+          <div><b>③ 전해질·SEI 분해</b><span>약 80℃부터 보호피막(SEI)·전해액이 분해되며 CO₂·CO 등 가스 발생</span></div>
+          <div><b>④ 파우치 팽창</b><span>밀봉된 파우치에 가스가 차서 풍선처럼 부풂 → 극판이 들떠 저항↑ → 열이 더 남</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="disc">※ 교육용 단순화 모델입니다. 실차 BMS는 10초 이내 펄스 제한·냉각 제어로 이 악순환을 차단합니다.
+      부풀어 오른 배터리는 절대 재충전·재사용하지 말고 전문 점검을 받으세요.</p>
+  </section>
+
   <!-- ===================== HISTORY ===================== -->
   <section class="panel" id="history">
     <!-- 로그아웃 상태: 로그인 폼 -->
@@ -275,6 +403,8 @@ document.getElementById('tabs').addEventListener('click', e=>{
   b.classList.add('on');
   document.getElementById(b.dataset.t).classList.add('on');
   if(b.dataset.t==='history') applyAuth();
+  if(b.dataset.t==='degrade') degLayout();
+  if(b.dataset.t==='swell') swLayout();
 });
 
 /* ---------- 직원 로그인 (Supabase Auth) ---------- */
@@ -546,6 +676,446 @@ function calcBalance(){
     flags.innerHTML='<div style="font-size:13px;color:var(--good)">모든 셀이 허용 편차 이내입니다. ✅</div>';
   }
 }
+
+/* ---------- 5. 극판 열화 시뮬레이션 ---------- */
+const deg={ mode:'charge', soc:0.5, t:0, soh:85, temp:25, crate:1.0 };
+const dCv=document.getElementById('d_canvas');
+const dCx=dCv.getContext('2d');
+const D_DPR=Math.min(window.devicePixelRatio||1,2);
+const D_N=40;                       // 전체 리튬 인벤토리(이온 개수)
+let dIons=[], dSeed=[];
+
+(function initSeed(){ for(let i=0;i<200;i++) dSeed.push((Math.sin(i*127.1+311.7)*43758.5453)%1); })();
+function srnd(i){ return Math.abs(dSeed[i%dSeed.length]); }
+
+function degDark(){ return matchMedia('(prefers-color-scheme: dark)').matches; }
+function degCol(){
+  const dk=degDark();
+  return {
+    ink:dk?'#e6edf3':'#1c2530', mut:dk?'#93a2b3':'#64748b', line:dk?'#26313d':'#e2e8f0',
+    cath:dk?'#F0997B':'#D85A30', cathF:dk?'#3a1a10':'#FAECE7',
+    an:dk?'#85B7EB':'#2b7de9',  anF:dk?'#0d2540':'#E6F1FB',
+    ion:dk?'#5DCAA5':'#0f9d58', sei:dk?'#8a5a10':'#EF9F27',
+    seiF:dk?'rgba(239,159,39,.22)':'rgba(239,159,39,.28)',
+    plate:dk?'#aab4bd':'#7d8a96', dead:dk?'#4a5560':'#B4B2A9'
+  };
+}
+
+function degLayout(){
+  const w=dCv.parentElement.clientWidth||600;
+  const h=Math.max(240,Math.round(w*0.44));
+  dCv.width=w*D_DPR; dCv.height=h*D_DPR; dCv.style.width='100%'; dCv.style.height=h+'px';
+  dCx.setTransform(D_DPR,0,0,D_DPR,0,0);
+  degInitIons();
+}
+function degGeo(){
+  const w=dCv.width/D_DPR, h=dCv.height/D_DPR;
+  return { w,h, top:40, bot:h-26,
+    cxL:w*0.07, cxR:w*0.28, anL:w*0.70, anR:w*0.92, mid:w*0.49 };
+}
+function degVals(){
+  const loss=100-deg.soh;
+  const lli=0.6*loss, lam=0.4*loss;
+  const seiNm=Math.round(20+14*loss);                       // 신품 ~20nm 기준
+  const tf=Math.exp((25-deg.temp)*0.028);                   // 저온일수록 저항↑
+  const rInc=Math.round(loss*2.0*tf+(tf-1)*15);             // 신품 대비 +%
+  const R=0.004*(1+rInc/100);                               // 셀 내부저항(Ω)
+  const I=deg.crate*6.5;                                    // 6.5Ah 기준 전류
+  const sagMv=Math.round(I*R*1000);
+  let plate=0;
+  if(deg.mode==='charge') plate=deg.crate*Math.max(0,(12-deg.temp))/12*(0.4+0.6*deg.soc);
+  return {loss,lli,lam,seiNm,rInc,sagMv,plate};
+}
+function degInitIons(){
+  const g=degGeo(), v=degVals();
+  const deadN=Math.round(D_N*v.lli/100);
+  dIons=[];
+  for(let i=0;i<D_N;i++){
+    const dead=i<deadN;
+    dIons.push({
+      dead, prog:dead?1:(srnd(i)<deg.soc?1:0), moving:false, dir:0,
+      y:g.top+10+srnd(i+40)*(g.bot-g.top-20),
+      speed:0.005+srnd(i+80)*0.004
+    });
+  }
+}
+function setDegMode(m){
+  deg.mode=m;
+  document.getElementById('d_mode_c').classList.toggle('on',m==='charge');
+  document.getElementById('d_mode_d').classList.toggle('on',m==='discharge');
+}
+function loadSOHtoSim(){
+  if(_lastSOH===null){ alert('먼저 [SOH·수명 추정] 탭에서 건강도를 계산하세요.'); return; }
+  const v=Math.max(55,Math.min(100,Math.round(_lastSOH)));
+  document.getElementById('d_soh').value=v;
+  deg.soh=v; document.getElementById('d_soh_out').textContent=v+' %';
+  degInitIons();
+}
+
+function degStep(dt){
+  const v=degVals();
+  const flowing=(deg.mode==='charge'&&deg.soc<1)||(deg.mode==='discharge'&&deg.soc>0);
+  if(flowing){
+    const rate=deg.crate*0.00006*dt*(deg.mode==='charge'?1:-1);
+    deg.soc=Math.max(0,Math.min(1,deg.soc+rate));
+    deg.t+=dt;
+  }
+  // 살아있는 이온만 이동, 목표 분포 = SOC
+  const alive=dIons.filter(p=>!p.dead);
+  const want=Math.round(alive.length*deg.soc);
+  let at=alive.filter(p=>p.prog>=1).length;
+  alive.forEach(p=>{
+    if(!p.moving&&flowing){
+      if(deg.mode==='charge'&&at<want&&p.prog<=0){ p.moving=true;p.dir=1;at++; }
+      else if(deg.mode==='discharge'&&at>want&&p.prog>=1){ p.moving=true;p.dir=-1;at--; }
+    }
+    if(p.moving){
+      p.prog+=p.dir*p.speed*deg.crate*(dt/16);
+      if(p.prog>=1){p.prog=1;p.moving=false;}
+      if(p.prog<=0){p.prog=0;p.moving=false;}
+    }
+  });
+  return {v,flowing};
+}
+
+function degDraw(v,flowing){
+  const g=degGeo(), C=degCol();
+  dCx.clearRect(0,0,g.w,g.h);
+  const seiPx=Math.min(26,2+v.loss*0.45);
+
+  // 외부 회로
+  const midC=(g.cxL+g.cxR)/2, midA=(g.anL+g.anR)/2;
+  dCx.strokeStyle=C.mut; dCx.lineWidth=2;
+  dCx.beginPath(); dCx.moveTo(midC,g.top); dCx.lineTo(midC,16); dCx.lineTo(midA,16); dCx.lineTo(midA,g.top); dCx.stroke();
+  dCx.fillStyle=C.mut; dCx.font='600 11px sans-serif'; dCx.textAlign='center';
+  dCx.fillText(flowing?(deg.mode==='charge'?'충전기 (e⁻ →)':'부하 (← e⁻)'):(deg.mode==='charge'?'충전 완료':'방전 완료'),(midC+midA)/2,10);
+  if(flowing){
+    const f0=(deg.t*0.045*deg.crate)%1, dir=deg.mode==='charge'?1:-1;
+    for(let k=0;k<5;k++){
+      let f=(f0+k/5)%1; if(dir<0) f=1-f;
+      dCx.fillStyle=C.ion; dCx.beginPath(); dCx.arc(midC+(midA-midC)*f,16,2.6,0,7); dCx.fill();
+    }
+  }
+
+  // 양극(NMC) 입자 — LAM 비율만큼 균열·비활성
+  dCx.fillStyle=C.cathF; dCx.strokeStyle=C.cath; dCx.lineWidth=2;
+  rrect(dCx,g.cxL,g.top,g.cxR-g.cxL,g.bot-g.top,8); dCx.fill(); dCx.stroke();
+  const cols=3, rows=6, total=cols*rows;
+  const deadFrac=Math.min(0.6,v.lam*0.03);
+  const deadCount=Math.round(total*deadFrac);
+  let pi=0;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const px=g.cxL+(g.cxR-g.cxL)*(c+0.5)/cols+(srnd(pi)-0.5)*6;
+    const py=g.top+(g.bot-g.top)*(r+0.5)/rows+(srnd(pi+7)-0.5)*6;
+    const deadThis=pi<deadCount;    // 앞쪽 인덱스부터 비활성 처리
+    dCx.beginPath(); dCx.arc(px,py,7,0,7);
+    dCx.fillStyle=deadThis?C.dead:C.cath; dCx.globalAlpha=deadThis?0.55:0.85; dCx.fill();
+    dCx.globalAlpha=1;
+    if(deadThis){ dCx.strokeStyle=C.ink; dCx.lineWidth=1; dCx.globalAlpha=0.4;
+      dCx.beginPath(); dCx.moveTo(px-4,py-3); dCx.lineTo(px+1,py+1); dCx.lineTo(px-1,py+4); dCx.stroke(); dCx.globalAlpha=1; }
+    pi++;
+  }
+
+  // 음극(흑연) + 층
+  dCx.fillStyle=C.anF; dCx.strokeStyle=C.an; dCx.lineWidth=2;
+  rrect(dCx,g.anL,g.top,g.anR-g.anL,g.bot-g.top,8); dCx.fill(); dCx.stroke();
+  dCx.strokeStyle=C.an; dCx.lineWidth=1; dCx.globalAlpha=0.35;
+  for(let l=1;l<7;l++){ const yy=g.top+(g.bot-g.top)*l/7;
+    dCx.beginPath(); dCx.moveTo(g.anL+4,yy); dCx.lineTo(g.anR-4,yy); dCx.stroke(); }
+  dCx.globalAlpha=1;
+
+  // SEI 피막 (음극 좌측면)
+  dCx.fillStyle=C.seiF;
+  dCx.fillRect(g.anL-seiPx,g.top,seiPx,g.bot-g.top);
+  dCx.strokeStyle=C.sei; dCx.lineWidth=1.5;
+  dCx.beginPath(); dCx.moveTo(g.anL-seiPx,g.top); dCx.lineTo(g.anL-seiPx,g.bot); dCx.stroke();
+
+  // 리튬 플레이팅 (저온·고속 충전)
+  if(v.plate>0.25){
+    const spikes=Math.min(9,Math.round(v.plate*6));
+    dCx.strokeStyle=C.plate; dCx.lineWidth=2; dCx.lineCap='round';
+    for(let s=0;s<spikes;s++){
+      const sy=g.top+14+(g.bot-g.top-28)*srnd(s+11);
+      const len=6+v.plate*14*(0.6+srnd(s+23)*0.6);
+      dCx.beginPath(); dCx.moveTo(g.anL-seiPx,sy);
+      dCx.lineTo(g.anL-seiPx-len*0.6,sy-3); dCx.lineTo(g.anL-seiPx-len,sy+1);
+      dCx.stroke();
+    }
+  }
+
+  // 분리막
+  dCx.strokeStyle=C.line; dCx.lineWidth=1; dCx.setLineDash([4,4]);
+  dCx.beginPath(); dCx.moveTo(g.mid,g.top-4); dCx.lineTo(g.mid,g.bot+4); dCx.stroke();
+  dCx.setLineDash([]);
+
+  // 이온
+  dIons.forEach((p,i)=>{
+    let x;
+    if(p.dead){ x=g.anL-seiPx*0.5; dCx.globalAlpha=0.35; }        // SEI에 갇힌 Li
+    else if(p.prog<=0) x=g.cxL+(g.cxR-g.cxL)*0.5;
+    else if(p.prog>=1) x=g.anL+(g.anR-g.anL)*0.5;
+    else x=g.cxR+(g.anL-seiPx-g.cxR)*p.prog;
+    dCx.fillStyle=C.ion; dCx.beginPath(); dCx.arc(x,p.y,4,0,7); dCx.fill();
+    dCx.globalAlpha=1;
+  });
+
+  // 라벨
+  dCx.textAlign='center';
+  dCx.fillStyle=C.cath; dCx.font='600 12.5px sans-serif';
+  dCx.fillText('양극 (+) NMC',(g.cxL+g.cxR)/2,g.bot+17);
+  dCx.fillStyle=C.an;
+  dCx.fillText('음극 (−) 흑연',(g.anL+g.anR)/2,g.bot+17);
+  dCx.fillStyle=C.mut; dCx.font='11px sans-serif';
+  dCx.fillText('전해질 · 분리막',g.mid,g.bot+17);
+  dCx.fillStyle=C.sei; dCx.font='600 10.5px sans-serif';
+  dCx.fillText('SEI',g.anL-seiPx/2-2,g.top-6);
+}
+
+function rrect(c,x,y,w,h,r){
+  c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+}
+
+function degReadout(v){
+  document.getElementById('d_soc').textContent=Math.round(deg.soc*100)+' %';
+  const res=document.getElementById('d_res');
+  res.textContent='+'+v.rInc+' %';
+  res.style.color=v.rInc>=60?'var(--bad)':v.rInc>=30?'var(--warn)':'var(--good)';
+  document.getElementById('d_sei').textContent='약 '+v.seiNm+' nm';
+  document.getElementById('d_lli').textContent=v.lli.toFixed(1)+' %p';
+  document.getElementById('d_lam').textContent=v.lam.toFixed(1)+' %p';
+  document.getElementById('d_sag').textContent='약 '+v.sagMv+' mV';
+  const pl=document.getElementById('d_plate');
+  if(deg.mode!=='charge'||v.plate<0.25){ pl.textContent='낮음'; pl.style.color='var(--good)'; }
+  else if(v.plate<0.8){ pl.textContent='중간 · 저온 충전 주의'; pl.style.color='var(--warn)'; }
+  else { pl.textContent='높음 · 저온 급속충전 위험'; pl.style.color='var(--bad)'; }
+
+  const notes=[];
+  if(v.rInc>=60) notes.push('내부저항이 크게 상승 — 출력 저하·연비 급감·전압강하 증상과 직결됩니다.');
+  else if(v.rInc>=30) notes.push('내부저항 상승 진행 — 고부하 시 전압강하로 어시스트 성능이 떨어질 수 있습니다.');
+  if(deg.mode==='charge'&&v.plate>=0.8) notes.push('저온·고속 충전 조건: 리튬 플레이팅으로 급격한 용량 저하·내부단락 위험이 있습니다. 저온에서는 충전 전류를 낮춰야 합니다.');
+  else if(deg.mode==='charge'&&v.plate>=0.25) notes.push('낮은 온도에서 충전 중 — 플레이팅 예방을 위해 배터리 온도를 올린 뒤 충전하는 것이 안전합니다.');
+  if(deg.soh<70) notes.push('SOH 70% 미만 — 리컨디셔닝 또는 모듈 교체 검토 단계입니다.');
+  if(!notes.length) notes.push('현재 조건에서 열화 진행은 완만합니다. 냉각 필터 관리와 정기 점검으로 상태를 유지하세요.');
+  document.getElementById('d_diag').textContent=notes.join(' ');
+}
+
+['d_soh','d_temp','d_crate'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',function(){
+    if(id==='d_soh'){ deg.soh=+this.value; document.getElementById('d_soh_out').textContent=this.value+' %'; degInitIons(); }
+    if(id==='d_temp'){ deg.temp=+this.value; document.getElementById('d_temp_out').textContent=this.value+' ℃'; }
+    if(id==='d_crate'){ deg.crate=+this.value; document.getElementById('d_crate_out').textContent=(+this.value).toFixed(1)+' C'; }
+  });
+});
+window.addEventListener('resize',()=>{ if(document.getElementById('degrade').classList.contains('on')) degLayout(); });
+
+let dLast=0;
+function degFrame(ts){
+  const dt=dLast?Math.min(ts-dLast,50):16; dLast=ts;
+  if(document.getElementById('degrade').classList.contains('on')){
+    const {v,flowing}=degStep(dt);
+    degDraw(v,flowing); degReadout(v);
+  }
+  requestAnimationFrame(degFrame);
+}
+degLayout();
+requestAnimationFrame(degFrame);
+
+/* ---------- 6. 고율 방전 → 가스·스웰링 시뮬레이션 ---------- */
+const SW_CAP=5.3;                    // Ah (현대기아 1세대 HEV 셀)
+const sw={ crate:5, mode:'pulse', run:true, T:25, gas:0, simT:0 };
+const wCv=document.getElementById('w_canvas');
+const wCx=wCv.getContext('2d');
+let wBub=[];
+
+function swLayout(){
+  const w=wCv.parentElement.clientWidth||600;
+  const h=Math.max(250,Math.round(w*0.46));
+  wCv.width=w*D_DPR; wCv.height=h*D_DPR; wCv.style.width='100%'; wCv.style.height=h+'px';
+  wCx.setTransform(D_DPR,0,0,D_DPR,0,0);
+}
+function setSwMode(m){
+  sw.mode=m;
+  document.getElementById('w_mode_p').classList.toggle('on',m==='pulse');
+  document.getElementById('w_mode_c').classList.toggle('on',m==='cont');
+}
+function swPlay(){
+  sw.run=!sw.run;
+  document.getElementById('w_play').textContent=sw.run?'⏸ 일시정지':'▶ 재생';
+}
+function swReset(){ sw.T=25; sw.gas=0; sw.simT=0; wBub=[]; }
+
+function swCalc(){
+  const swell=Math.min(1,sw.gas/100);
+  const R=0.002*(1+1.5*swell);                       // 스웰링→극판 들뜸→저항 증가
+  const phase=sw.simT%30;
+  const on=sw.mode==='cont'||phase<10;               // 펄스: 10초 방전 + 20초 휴지
+  const I=on?sw.crate*SW_CAP:0;
+  const Q=I*I*R;
+  return {swell,R,I,Q,on};
+}
+function swStep(dt){
+  const c=swCalc();
+  if(sw.run){
+    const ds=dt/1000*20;                             // 시뮬레이션 20배속
+    sw.simT+=ds;
+    sw.T+=(c.Q-1.2*(sw.T-25))/350*ds;                // 열용량 350J/K, 방열 1.2W/K
+    sw.T=Math.max(25,Math.min(200,sw.T));
+    let gr=sw.T>70?Math.min(8,0.15*Math.exp((sw.T-85)/12)):0;
+    sw.gas=Math.min(130,sw.gas+gr*ds);
+    if(gr>0.05&&wBub.length<50&&Math.random()<Math.min(0.5,gr*0.15)){
+      const g=swGeo();
+      wBub.push({x:g.x0+15+Math.random()*(g.x1-g.x0-30),
+        y:g.yc-g.hh*0.5+Math.random()*g.hh, r:1.5+Math.random()*2.5, v:0.25+Math.random()*0.35});
+    }
+  }
+  return c;
+}
+function swGeo(){
+  const w=wCv.width/D_DPR, h=wCv.height/D_DPR;
+  return {w,h, x0:w*0.12, x1:w*0.76, yc:h*0.48, hh:h*0.20};
+}
+function swStage(){
+  if(sw.T<60)  return {t:'정상 범위',c:'var(--good)'};
+  if(sw.T<85)  return {t:'열화 가속 — 수명 단축 구간',c:'var(--warn)'};
+  if(sw.T<110) return {t:'가스 발생 시작 — SEI·전해질 분해',c:'var(--warn)'};
+  if(sw.T<140) return {t:'스웰링 진행 — 분해 가속',c:'var(--bad)'};
+  return {t:'열폭주 위험 — 즉시 중지',c:'var(--bad)'};
+}
+
+function swDraw(c){
+  const g=swGeo(), C=degCol();
+  wCx.clearRect(0,0,g.w,g.h);
+  const A=c.swell*g.hh*0.85;                          // 팽창 진폭
+  const xm=(g.x0+g.x1)/2;
+  const heat=Math.max(0,Math.min(1,(sw.T-40)/100));
+
+  // 부하(방전) 표시
+  wCx.textAlign='center'; wCx.font='600 11px sans-serif';
+  wCx.fillStyle=c.on?C.cath:C.mut;
+  wCx.fillText(c.on?('→ 부하(모터) 방전 중 · '+Math.round(c.I)+' A'):
+    (sw.mode==='pulse'?'휴지 구간 (냉각 중)':'방전 정지'),xm,16);
+
+  // 파우치 외장 (팽창 곡면)
+  const topY=g.yc-g.hh, botY=g.yc+g.hh;
+  wCx.beginPath();
+  wCx.moveTo(g.x0,topY);
+  wCx.quadraticCurveTo(xm,topY-A,g.x1,topY);
+  wCx.lineTo(g.x1,botY);
+  wCx.quadraticCurveTo(xm,botY+A*0.55,g.x0,botY);
+  wCx.closePath();
+  wCx.fillStyle=degDark()?'#1b232c':'#f2f5f8'; wCx.fill();
+  // 발열 붉은 톤
+  if(heat>0.05){ wCx.fillStyle='rgba(224,79,79,'+(heat*0.28)+')'; wCx.fill(); }
+  wCx.strokeStyle=heat>0.6?'#e04f4f':C.plate; wCx.lineWidth=3; wCx.stroke();
+
+  // 단자
+  wCx.fillStyle=C.plate;
+  wCx.fillRect(g.x0-14,g.yc-g.hh*0.65,14,10);
+  wCx.fillRect(g.x0-14,g.yc+g.hh*0.65-10,14,10);
+  wCx.fillStyle=C.mut; wCx.font='10px sans-serif'; wCx.textAlign='right';
+  wCx.fillText('+',g.x0-17,g.yc-g.hh*0.65+9);
+  wCx.fillText('−',g.x0-17,g.yc+g.hh*0.65-2);
+
+  // 극판 적층 (가스가 차면 아래로 눌림)
+  const inTop=topY-A*0.30;                            // 적층 상단(팽창 일부만 따라감)
+  wCx.strokeStyle=C.an; wCx.lineWidth=1.6; wCx.globalAlpha=0.75;
+  for(let l=0;l<7;l++){
+    const rel=l/6, yy=g.yc-g.hh*0.62+rel*g.hh*1.24;
+    const bow=A*0.30*(1-rel*0.8);
+    wCx.beginPath(); wCx.moveTo(g.x0+8,yy);
+    wCx.quadraticCurveTo(xm,yy-bow,g.x1-8,yy); wCx.stroke();
+  }
+  wCx.globalAlpha=1;
+
+  // 가스 포켓 (외장과 적층 사이)
+  if(A>1){
+    wCx.beginPath();
+    wCx.moveTo(g.x0,topY);
+    wCx.quadraticCurveTo(xm,topY-A,g.x1,topY);
+    wCx.quadraticCurveTo(xm,topY-A*0.30,g.x0,topY);
+    wCx.closePath();
+    wCx.fillStyle='rgba(239,159,39,'+(0.18+c.swell*0.25)+')'; wCx.fill();
+  }
+
+  // 기포
+  wBub=wBub.filter(b=>{
+    if(sw.run) b.y-=b.v;
+    const lim=topY-A*0.15;
+    if(b.y<lim) return false;
+    wCx.fillStyle='rgba(239,159,39,.75)';
+    wCx.beginPath(); wCx.arc(b.x,b.y,b.r,0,7); wCx.fill();
+    return true;
+  });
+
+  // 라벨
+  wCx.fillStyle=C.mut; wCx.font='11px sans-serif'; wCx.textAlign='center';
+  wCx.fillText('리튬 폴리머 파우치 셀 · 측면 단면',xm,g.h-10);
+  if(c.swell>0.15){
+    wCx.fillStyle='#EF9F27'; wCx.font='600 11px sans-serif';
+    wCx.fillText('가스 '+Math.round(sw.gas)+'%',xm,topY-A-6);
+  }
+
+  // 온도 게이지 (우측)
+  const gx=g.w*0.87, gw=g.w*0.05, gy0=24, gy1=g.h-24;
+  const zones=[[25,60,'#0f9d58'],[60,85,'#e8a400'],[85,110,'#ef7d27'],[110,140,'#e04f4f'],[140,160,'#a3121f']];
+  zones.forEach(z=>{
+    const y1=gy1-(z[0]-25)/135*(gy1-gy0), y2=gy1-(z[1]-25)/135*(gy1-gy0);
+    wCx.fillStyle=z[2]; wCx.globalAlpha=0.18; wCx.fillRect(gx,y2,gw,y1-y2); wCx.globalAlpha=1;
+  });
+  const ty=gy1-Math.min(135,(sw.T-25))/135*(gy1-gy0);
+  const zc=zones.find(z=>sw.T<z[1])||zones[4];
+  wCx.fillStyle=zc[2]; wCx.fillRect(gx,ty,gw,gy1-ty);
+  wCx.strokeStyle=C.line; wCx.strokeRect(gx,gy0,gw,gy1-gy0);
+  wCx.fillStyle=C.ink; wCx.font='600 11px sans-serif'; wCx.textAlign='center';
+  wCx.fillText(Math.round(sw.T)+'℃',gx+gw/2,ty-6);
+  wCx.fillStyle=C.mut; wCx.font='9px sans-serif'; wCx.textAlign='left';
+  [60,85,110,140].forEach(t=>{
+    const yy=gy1-(t-25)/135*(gy1-gy0);
+    wCx.fillText(t,gx+gw+3,yy+3);
+  });
+}
+
+function swReadout(c){
+  document.getElementById('w_amp').textContent=c.on?Math.round(c.I)+' A ('+sw.crate+'C)':'0 A (휴지)';
+  document.getElementById('w_heat').textContent='약 '+Math.round(c.Q)+' W';
+  const te=document.getElementById('w_temp');
+  te.textContent=sw.T.toFixed(1)+' ℃';
+  const st=swStage();
+  te.style.color=st.c;
+  document.getElementById('w_res').textContent=(c.R*1000).toFixed(1)+' mΩ (신품 2.0)';
+  const ge=document.getElementById('w_gas');
+  ge.textContent=Math.round(sw.gas)+' %';
+  ge.style.color=sw.gas>=40?'var(--bad)':sw.gas>=10?'var(--warn)':'var(--good)';
+  const se=document.getElementById('w_stage');
+  se.textContent=st.t; se.style.color=st.c;
+
+  const notes=[];
+  if(sw.mode==='pulse') notes.push('실차 BMS 방식: '+sw.crate+'C 방전을 10초만 허용하고 휴지·냉각합니다. DOE 시험의 40C도 이런 10초 펄스 조건입니다.');
+  else notes.push('연속 방전 모드: 실차에서는 일어나지 않는 조건입니다. 냉각이 발열을 못 따라가면 온도가 계속 오릅니다.');
+  if(sw.gas>=40) notes.push('가스가 상당량 축적 — 극판이 들떠 저항이 오르고 발열이 더 커지는 악순환에 진입했습니다. 실제라면 이 셀은 교체 대상입니다.');
+  else if(sw.gas>=10) notes.push('전해질 분해로 가스 발생이 시작되었습니다. 파우치가 서서히 부풀기 시작합니다.');
+  if(sw.T>=140) notes.push('⚠️ 열폭주 위험 구간 — 실제 상황이라면 화재로 이어질 수 있습니다.');
+  document.getElementById('w_diag').textContent=notes.join(' ');
+}
+
+document.getElementById('w_crate').addEventListener('input',function(){
+  sw.crate=+this.value;
+  document.getElementById('w_crate_out').textContent=this.value+' C ('+Math.round(this.value*SW_CAP)+' A)';
+});
+window.addEventListener('resize',()=>{ if(document.getElementById('swell').classList.contains('on')) swLayout(); });
+
+let wLast=0;
+function swFrame(ts){
+  const dt=wLast?Math.min(ts-wLast,50):16; wLast=ts;
+  if(document.getElementById('swell').classList.contains('on')){
+    const c=swStep(dt);
+    swDraw(c); swReadout(c);
+  }
+  requestAnimationFrame(swFrame);
+}
+swLayout();
+requestAnimationFrame(swFrame);
 
 /* ---------- 시작 시 로그인 상태 확인 ---------- */
 initAuth();
