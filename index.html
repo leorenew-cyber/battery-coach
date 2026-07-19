@@ -134,45 +134,67 @@
     <button class="tab" data-t="history">점검 이력</button>
   </nav>
 
-  <!-- ===================== SOH ===================== -->
+  <!-- ===================== SOH (10축 정밀 건강검진) ===================== -->
   <section class="panel on" id="soh">
     <div class="card">
-      <h2>배터리 건강도(SOH) & 잔여 수명 추정</h2>
-      <p class="sub">정격 용량 대비 현재 용량으로 배터리 건강 상태를 계산합니다.</p>
+      <h2>배터리팩 정밀 건강검진 — 10축 SOH · RUL</h2>
+      <p class="sub">차종을 선택하면 정격용량과 기준값이 자동 입력됩니다. OBD2 스캐너(G-SCAN 등) 측정값을 입력하면
+        배터리팩을 탈거하지 않고 10축 SOH와 잔여수명(RUL)을 산출합니다.</p>
 
+      <label>차종 선택 <span class="hint">정격용량·신차 기준값 자동 반영</span></label>
+      <select id="h_veh" onchange="hSpec()"></select>
+      <div class="result show" id="h_spec" style="margin-top:10px;font-size:13px"></div>
+
+      <label style="margin-top:18px">📡 스캐너 측정값 (모르는 항목은 비워두세요 — 해당 축 제외 후 산출)</label>
       <div class="row">
-        <div>
-          <label>정격(초기) 용량 <span class="hint">Ah</span></label>
-          <input id="s_rated" type="number" step="0.1" placeholder="예: 6.5">
-        </div>
-        <div>
-          <label>현재 측정 용량 <span class="hint">Ah</span></label>
-          <input id="s_now" type="number" step="0.1" placeholder="예: 5.2">
-        </div>
+        <div><label>SOC 충전상태 <span class="hint">%</span></label><input id="h_soc" type="number" step="1" placeholder="예: 48"></div>
+        <div><label>최대 방전 파워 <span class="hint">kW</span></label><input id="h_pd" type="number" step="0.01" placeholder="예: 16.99"></div>
       </div>
       <div class="row">
-        <div>
-          <label>누적 주행거리 <span class="hint">km</span></label>
-          <input id="s_km" type="number" step="1000" placeholder="예: 180000">
-        </div>
-        <div>
-          <label>사용 연수 <span class="hint">년</span></label>
-          <input id="s_year" type="number" step="0.5" placeholder="예: 8">
-        </div>
+        <div><label>셀 전압 최고값 <span class="hint">V</span></label><input id="h_vmax" type="number" step="0.001" placeholder="예: 3.82"></div>
+        <div><label>셀 전압 최저값 <span class="hint">V</span></label><input id="h_vmin" type="number" step="0.001" placeholder="예: 3.76"></div>
       </div>
-      <button class="btn" onclick="calcSOH()">건강도 계산하기</button>
+      <div class="row">
+        <div><label>평균 내부저항 <span class="hint">mΩ</span></label><input id="h_ravg" type="number" step="0.01" placeholder="예: 2.98"></div>
+        <div><label>최대 내부저항 <span class="hint">mΩ</span></label><input id="h_rmax" type="number" step="0.01" placeholder="예: 3.42"></div>
+      </div>
+      <div class="row">
+        <div><label>절연 저항 <span class="hint">kΩ</span></label><input id="h_insul" type="number" step="1" placeholder="예: 3553"></div>
+        <div><label>배터리 최고 온도 <span class="hint">℃</span></label><input id="h_tmax" type="number" step="0.5" placeholder="예: 38"></div>
+      </div>
+      <div class="row">
+        <div><label>모듈간 온도 편차 <span class="hint">℃</span></label><input id="h_tdev" type="number" step="0.5" placeholder="예: 2"></div>
+        <div><label>평균 주행 속도 <span class="hint">km/h</span></label><input id="h_spd" type="number" step="0.5" placeholder="예: 36"></div>
+      </div>
+      <div class="row">
+        <div><label>누적 충전 전류량 <span class="hint">Ah (BMS)</span></label><input id="h_ah" type="number" step="1" placeholder="예: 40492 (없으면 주행거리로 추정)"></div>
+        <div><label>누적 충전 전력량 <span class="hint">kWh</span></label><input id="h_ein" type="number" step="1" placeholder="예: 11064"></div>
+      </div>
+      <div class="row">
+        <div><label>누적 방전 전력량 <span class="hint">kWh</span></label><input id="h_eout" type="number" step="1" placeholder="예: 10318"></div>
+        <div><label>활성 DTC (고장코드)</label>
+          <select id="h_dtc">
+            <option value="none">없음</option>
+            <option value="hist">이력만 있음 (현재 소거됨)</option>
+            <option value="active">활성 DTC 있음</option>
+          </select></div>
+      </div>
+      <div class="row">
+        <div><label>누적 주행거리 <span class="hint">km</span></label><input id="h_km" type="number" step="1000" placeholder="예: 157418"></div>
+        <div><label>사용 연수 <span class="hint">년 (제조년 기준)</span></label><input id="h_year" type="number" step="0.5" placeholder="예: 15"></div>
+      </div>
+      <button class="btn" onclick="calcHealth()">10축 건강검진 산출하기</button>
 
-      <div class="result" id="soh_out">
+      <div class="result" id="h_out">
         <div style="display:flex;align-items:baseline;gap:10px">
-          <span class="big" id="soh_val">–</span>
-          <span style="font-size:16px;color:var(--muted)">% SOH</span>
-          <span class="grade" id="soh_grade" style="margin-left:auto"></span>
+          <span class="big" id="h_score">–</span>
+          <span style="font-size:16px;color:var(--muted)">점 / 100</span>
+          <span class="grade" id="h_grade" style="margin-left:auto"></span>
         </div>
-        <div class="gauge"><i id="soh_bar" style="width:0"></i></div>
-        <div class="kv"><span>상태 판정</span><b id="soh_state">–</b></div>
-        <div class="kv"><span>연간 평균 열화율(추정)</span><b id="soh_rate">–</b></div>
-        <div class="kv"><span>SOH 70% 도달까지(추정)</span><b id="soh_life">–</b></div>
-        <div class="note" id="soh_advice"></div>
+        <div class="gauge"><i id="h_bar" style="width:0"></i></div>
+        <div class="kv"><span>종합 잔여수명 (RUL)</span><b id="h_rul">–</b></div>
+        <div id="h_axes" style="margin-top:12px"></div>
+        <div id="h_advice" style="margin-top:10px"></div>
         <div class="saverow">
           <input id="soh_cust" placeholder="고객명 / 차량번호">
           <input id="soh_veh" placeholder="차종 (선택)">
@@ -181,7 +203,8 @@
         </div>
       </div>
     </div>
-    <p class="disc">※ 본 계산은 참고용 추정값입니다. 정확한 진단은 전용 장비(용량 측정·내부저항 측정)와 전문가 점검이 필요합니다.</p>
+    <p class="disc">※ 10축 SOH·RUL 산출은 표준 건강검진 보고서 방법론 기반의 참고용 추정입니다.
+      정식 검진·처방은 배터리팩토리 비탈거식 정밀 검진(G-SCAN3)을 이용하세요.</p>
   </section>
 
   <!-- ===================== SYMPTOM ===================== -->
@@ -496,50 +519,180 @@ async function loadHistory(){
   }).join('');
 }
 
-/* ---------- 1. SOH ---------- */
-function calcSOH(){
-  const rated=parseFloat(document.getElementById('s_rated').value);
-  const now=parseFloat(document.getElementById('s_now').value);
-  const km=parseFloat(document.getElementById('s_km').value)||0;
-  const yr=parseFloat(document.getElementById('s_year').value)||0;
-  if(!rated||!now||now<=0||rated<=0){ alert('정격 용량과 현재 용량을 입력하세요.'); return; }
-  let soh=(now/rated)*100;
-  soh=Math.max(0,Math.min(120,soh));
-  const out=document.getElementById('soh_out'); out.classList.add('show');
-  document.getElementById('soh_val').textContent=soh.toFixed(1);
+/* ---------- 1. 10축 SOH 정밀 건강검진 ----------
+   표준 건강검진 보고서(배터리팩토리 10축 방법론) 기반.
+   YF 실측 사례로 보정: S1=0 S2=72.8 S3=39.0 S4=78 S5=65.7 S6=80.5
+   S7=98.3 S8=100 S9=50 S10=26.8 → 종합 53.9 / Grade C            */
+const HK=[
+  {n:'현대 쏘나타 하이브리드 (YF)', ah:5.3,vn:270,cells:72,mods:9, pdn:24,pcn:20,pmot:30,pdcrit:16, rnew:2.0,rcrit:4.0, devcrit:40},
+  {n:'기아 K5 하이브리드 (TF)',    ah:5.3,vn:270,cells:72,mods:9, pdn:24,pcn:20,pmot:30,pdcrit:16, rnew:2.0,rcrit:4.0, devcrit:40},
+  {n:'현대 그랜저 하이브리드 (HG)', ah:5.3,vn:270,cells:72,mods:9, pdn:27,pcn:22,pmot:35,pdcrit:18, rnew:2.0,rcrit:4.0, devcrit:40},
+  {n:'기아 K7 하이브리드 (VG)',    ah:5.3,vn:270,cells:72,mods:9, pdn:27,pcn:22,pmot:35,pdcrit:18, rnew:2.0,rcrit:4.0, devcrit:40},
+  {n:'현대 쏘나타 하이브리드 (LF·DN8)', ah:6.0,vn:270,cells:72,mods:9, pdn:30,pcn:24,pmot:38,pdcrit:20, rnew:1.8,rcrit:3.6, devcrit:40},
+  {n:'기아 K5 하이브리드 (JF)',    ah:6.0,vn:270,cells:72,mods:9, pdn:30,pcn:24,pmot:38,pdcrit:20, rnew:1.8,rcrit:3.6, devcrit:40},
+  {n:'현대 그랜저 하이브리드 (IG)', ah:6.5,vn:270,cells:72,mods:9, pdn:32,pcn:26,pmot:38,pdcrit:21, rnew:1.8,rcrit:3.6, devcrit:40},
+  {n:'기아 K7 하이브리드 (YG)',    ah:6.5,vn:270,cells:72,mods:9, pdn:32,pcn:26,pmot:38,pdcrit:21, rnew:1.8,rcrit:3.6, devcrit:40},
+  {n:'현대 아이오닉 하이브리드 (AE)', ah:6.5,vn:240,cells:64,mods:8, pdn:28,pcn:22,pmot:32,pdcrit:18, rnew:1.8,rcrit:3.6, devcrit:40},
+  {n:'기아 니로 하이브리드 (DE)',   ah:6.5,vn:240,cells:64,mods:8, pdn:28,pcn:22,pmot:32,pdcrit:18, rnew:1.8,rcrit:3.6, devcrit:40},
+];
+const EFF_NEW=97, CYC_LIFE=20000, CAL_RATE=2.0;   // 신차 효율 %, 등가사이클 수명, 달력노화 %/년
+(function initHK(){
+  const sel=document.getElementById('h_veh');
+  sel.innerHTML=HK.map((v,i)=>`<option value="${i}">${v.n}</option>`).join('');
+  hSpec();
+})();
+function hSpec(){
+  const p=HK[+document.getElementById('h_veh').value];
+  document.getElementById('h_spec').innerHTML=
+    `<div class="kv"><span>정격 용량 (자동)</span><b>${p.ah} Ah · ${(p.ah*p.vn/1000).toFixed(2)} kWh</b></div>
+     <div class="kv"><span>공칭 전압 / 셀 구성</span><b>${p.vn} V · ${p.cells}셀/${p.mods}모듈</b></div>
+     <div class="kv"><span>신차 방전/충전 파워</span><b>${p.pdn} kW / ${p.pcn} kW</b></div>
+     <div class="kv"><span>위험 임계 (편차·저항·방전)</span><b>≥${p.devcrit}mV · ≥${p.rcrit}mΩ · ≤${p.pdcrit}kW</b></div>`;
+  document.getElementById('soh_veh').value=p.n;
+}
+function hGrade(s){
+  if(s==null) return {t:'미측정',c:'var(--muted)'};
+  if(s>=90) return {t:'S 최상',c:'#0f9d58'};
+  if(s>=75) return {t:'A 양호',c:'#0f9d58'};
+  if(s>=60) return {t:'B 주의',c:'#e8a400'};
+  if(s>=40) return {t:'C 경고',c:'#ef7d27'};
+  return {t:'D 위험',c:'#e04f4f'};
+}
+function num(id){ const v=parseFloat(document.getElementById(id).value); return isNaN(v)?null:v; }
+const clamp01=(v)=>Math.max(0,Math.min(100,v));
+
+function calcHealth(){
+  const p=HK[+document.getElementById('h_veh').value];
+  const soc=num('h_soc'), pd=num('h_pd'), vmax=num('h_vmax'), vmin=num('h_vmin');
+  const ravg=num('h_ravg'), rmax=num('h_rmax'), insul=num('h_insul');
+  const tmax=num('h_tmax'), tdev=num('h_tdev'), spd=num('h_spd');
+  const ah=num('h_ah'), ein=num('h_ein'), eout=num('h_eout');
+  const km=num('h_km'), yr=num('h_year');
+  const dtc=document.getElementById('h_dtc').value;
+
+  const S={}; const detail={};
+  // S1 셀 전압 균일도
+  if(vmax!=null&&vmin!=null){
+    const dev=Math.round((vmax-vmin)*1000);
+    S.s1=clamp01(100-Math.max(0,dev-10)*2);
+    detail.s1='편차 '+dev+'mV'+(dev>=p.devcrit?' (위험임계 '+p.devcrit+'mV 초과)':'');
+  }
+  // S2 내부저항 열화
+  if(ravg!=null){
+    let s=100-Math.max(0,ravg-p.rnew)*55.7/(p.rcrit-p.rnew);
+    if(rmax!=null&&rmax>=p.rcrit) s=Math.min(s,30);
+    S.s2=clamp01(s);
+    detail.s2='평균 '+ravg+'mΩ'+(rmax!=null?' / 최대 '+rmax+'mΩ':'')+' (신차 '+p.rnew+'mΩ)';
+  }
+  // S3 출력 파워 잔존율
+  if(pd!=null){
+    const r1=pd/p.pdn, r2=(pd-p.pdcrit)/(p.pdn-p.pdcrit);
+    S.s3=clamp01(45*r1+55*Math.max(0,r2));
+    detail.s3=pd+'kW / 신차 '+p.pdn+'kW = '+(r1*100).toFixed(1)+'% (위험임계 '+p.pdcrit+'kW)';
+  }
+  // S4 충방전 에너지 효율
+  if(ein!=null&&eout!=null&&ein>0){
+    const eff=eout/ein*100;
+    S.s4=clamp01(100-(EFF_NEW-eff)*6);
+    detail.s4='효율 '+eff.toFixed(1)+'% (신차 '+EFF_NEW+'%)';
+  }
+  // S5 사이클·달력 수명
+  {
+    let cyc=null,src='';
+    if(ah!=null){ cyc=ah/p.ah; src='BMS 누적'; }
+    else if(km!=null){ cyc=km*0.0485; src='주행거리 추정'; }
+    if(cyc!=null||yr!=null){
+      const cycS=cyc!=null?clamp01(100*(1-cyc/CYC_LIFE)):null;
+      const calS=yr!=null?clamp01(100-yr*CAL_RATE):null;
+      S.s5=cycS!=null&&calS!=null?(cycS+calS)/2:(cycS??calS);
+      detail.s5=(cyc!=null?'등가사이클 약 '+Math.round(cyc).toLocaleString()+'회 ('+src+')':'')+(yr!=null?' · 달력노화 '+yr+'년':'');
+    }
+  }
+  // S6 온도 스트레스
+  if(tmax!=null){
+    S.s6=clamp01(100-Math.max(0,tmax-25)*1.5-Math.max(0,(tdev??0)-3)*3);
+    detail.s6='최고 '+tmax+'℃'+(tdev!=null?' · 모듈편차 '+tdev+'℃':'');
+  }
+  // S7 운전 습관
+  if(soc!=null){
+    S.s7=clamp01(100-Math.abs(soc-50)*0.85-Math.max(0,(spd??50)-70)*0.5);
+    detail.s7='SOC '+soc+'%'+(spd!=null?' · 평균속도 '+spd+'km/h':'');
+  }
+  // S8 절연 저항
+  if(insul!=null){
+    S.s8=insul>=3000?100:insul>=1000?clamp01(70+(insul-1000)/2000*30):clamp01(insul/1000*70);
+    detail.s8=insul.toLocaleString()+'kΩ (기준 ≥1,000kΩ)';
+  }
+  // S9 DTC
+  S.s9=dtc==='active'?50:dtc==='hist'?75:100;
+  detail.s9=dtc==='active'?'활성 DTC 존재 — 수리 필요':dtc==='hist'?'DTC 이력 있음 (소거됨)':'DTC 없음';
+  // S10 종합 잔여수명 축
+  if(S.s5!=null&&S.s3!=null&&S.s1!=null){
+    S.s10=clamp01((0.4*S.s5+0.3*S.s3+0.3*S.s1)*(dtc==='active'?0.7:1));
+    detail.s10=dtc==='active'?'활성 DTC로 감점 적용':'수명·출력·균일도 복합';
+  }
+
+  // 종합 SOH (가중 평균, 미측정 축 제외)
+  const W={s1:2,s2:1,s3:1.5,s4:1,s5:1,s6:1,s7:1,s8:1,s9:1,s10:1.5};
+  let sum=0,wsum=0,measured=0;
+  Object.keys(W).forEach(k=>{ if(S[k]!=null){ sum+=S[k]*W[k]; wsum+=W[k]; measured++; } });
+  if(measured<3){ alert('최소 3개 축 이상 산출할 수 있도록 측정값을 입력하세요.\n(예: 셀 전압 최고/최저, 방전 파워, 사용 연수)'); return; }
+  const soh=sum/wsum;
   _lastSOH=parseFloat(soh.toFixed(1));
 
-  let grade,color,state,advice;
-  if(soh>=90){grade='우수';color='var(--good)';state='정상 · 신품에 가까움';advice='배터리 상태가 매우 양호합니다. 정기 점검만 유지하세요.';}
-  else if(soh>=80){grade='양호';color='var(--good)';state='정상 사용 범위';advice='아직 충분히 사용 가능합니다. 연 1회 상태 점검을 권장합니다.';}
-  else if(soh>=70){grade='주의';color='var(--warn)';state='열화 진행 · 관찰 필요';advice='연비 저하가 느껴질 수 있습니다. 셀 밸런싱 점검과 냉각 시스템 청소를 권장합니다.';}
-  else if(soh>=60){grade='경고';color='var(--warn)';state='성능 저하 뚜렷';advice='출력·연비 저하가 예상됩니다. 정밀 진단 후 리컨디셔닝 또는 모듈 교체를 검토하세요.';}
-  else {grade='위험';color='var(--bad)';state='교체/재생 필요';advice='배터리 수명이 다한 상태에 가깝습니다. 팩 재생 또는 교체가 필요합니다.';}
+  // 렌더
+  const out=document.getElementById('h_out'); out.classList.add('show');
+  document.getElementById('h_score').textContent=soh.toFixed(1);
+  const G=hGrade(soh), ge=document.getElementById('h_grade');
+  const gLabel={'S 최상':'Grade S — 최상 (신차급)','A 양호':'Grade A — 양호 (정상)','B 주의':'Grade B — 주의 (관리 필요)','C 경고':'Grade C — 경고 (수리 권고)','D 위험':'Grade D — 위험 (즉시 조치)'};
+  ge.textContent=gLabel[G.t]||G.t; ge.style.background=G.c;
+  const bar=document.getElementById('h_bar');
+  bar.style.width=soh+'%'; bar.style.background=G.c;
 
-  const g=document.getElementById('soh_grade'); g.textContent=grade; g.style.background=color;
-  const bar=document.getElementById('soh_bar');
-  bar.style.width=Math.min(100,soh)+'%'; bar.style.background=color;
-  document.getElementById('soh_state').textContent=state;
-
-  // 열화율/수명 추정
-  const loss=100-soh;
-  let rate=null;
-  if(yr>0 && loss>0) rate=loss/yr;
-  if(rate){
-    document.getElementById('soh_rate').textContent='약 '+rate.toFixed(2)+' %p / 년';
-    if(soh>70){
-      const remain=(soh-70)/rate;
-      document.getElementById('soh_life').textContent='약 '+remain.toFixed(1)+'년 후';
-    } else {
-      document.getElementById('soh_life').textContent='이미 70% 이하';
-    }
+  // RUL
+  const rulEl=document.getElementById('h_rul');
+  if(dtc==='active'){
+    rulEl.textContent='산출 차단 — 활성 DTC 원인 수리 후 재검진 필요'; rulEl.style.color='var(--bad)';
+  } else if(yr!=null&&yr>0&&soh>40){
+    const rate=(100-soh)/yr;
+    const remain=rate>0?(soh-40)/rate:null;
+    if(remain!=null){
+      const rulKm=km!=null?Math.round(remain*(km/yr)/1000)*1000:null;
+      rulEl.textContent='약 '+remain.toFixed(1)+'년'+(rulKm!=null?' · 약 '+rulKm.toLocaleString()+'km':'')+' (교체권고 40점 기준)';
+      rulEl.style.color=remain<2?'var(--warn)':'var(--good)';
+    } else { rulEl.textContent='열화율 산출 불가'; rulEl.style.color='var(--muted)'; }
+  } else if(soh<=40){
+    rulEl.textContent='교체·재생 검토 단계 (40점 이하)'; rulEl.style.color='var(--bad)';
   } else {
-    document.getElementById('soh_rate').textContent='사용 연수 입력 시 계산';
-    document.getElementById('soh_life').textContent='–';
+    rulEl.textContent='사용 연수 입력 시 산출'; rulEl.style.color='var(--muted)';
   }
-  let extra='';
-  if(km>0) extra=' (누적 '+km.toLocaleString()+'km)';
-  document.getElementById('soh_advice').textContent=advice+extra;
+
+  // 10축 상세
+  const AXES=[
+    ['s1','S1 셀 전압 균일도'],['s2','S2 내부저항 열화'],['s3','S3 출력 파워 잔존율'],
+    ['s4','S4 충방전 에너지 효율'],['s5','S5 사이클·달력 수명'],['s6','S6 온도 스트레스'],
+    ['s7','S7 운전 습관 스트레스'],['s8','S8 절연 저항'],['s9','S9 DTC 이력'],['s10','S10 종합 잔여수명 축'],
+  ];
+  document.getElementById('h_axes').innerHTML=AXES.map(([k,t])=>{
+    const s=S[k], g=hGrade(s);
+    return `<div class="kv"><span>${t}<br><span class="hint">${detail[k]||''}</span></span>
+      <b style="color:${g.c};text-align:right">${s!=null?s.toFixed(1)+'점':'–'}<br>
+      <span style="font-size:11.5px">${g.t}</span></b></div>`;
+  }).join('');
+
+  // 즉시 권고
+  const advice=[];
+  if(S.s1!=null&&S.s1<40) advice.push('🔴 셀간 편차 위험 — DTC 원인 확인 후 셀 밸런싱 시행. 급가속 절대 금지.');
+  else if(S.s1!=null&&S.s1<60) advice.push('🟡 셀 편차 진행 — 셀 밸런싱 점검 권장.');
+  if(S.s2!=null&&S.s2<60) advice.push('🟡 내부저항 상승 — 급가속·급제동 자제, 저온 급출발 금지.');
+  if(S.s3!=null&&S.s3<40) advice.push('🔴 방전 출력 위험임계 근접 — 급가속·고속 고부하 주행 즉시 중단.');
+  if(S.s6!=null&&S.s6<60) advice.push('🟡 배터리 고온 — 냉각 필터·통로 점검, 직사광선 주차 회피.');
+  if(S.s8!=null&&S.s8<70) advice.push('🔴 절연 저항 저하 — 안전 관련 항목, 즉시 전문 점검 필요.');
+  if(dtc==='active') advice.push('🔴 활성 DTC — 코드 리셋은 임시방편. 원인 수리 후 1개월 내 재검진으로 RUL 정식 산출.');
+  if(!advice.length) advice.push('🟢 주요 지표 양호 — 3~6개월 주기 정기 검진으로 추세를 관리하세요.');
+  document.getElementById('h_advice').innerHTML=
+    '<div style="font-weight:700;font-size:13.5px;margin-bottom:6px">종합 의견 및 정비 권고</div>'+
+    advice.map(a=>`<div style="font-size:13px;padding:4px 0">${a}</div>`).join('');
 }
 
 /* ---------- 2. 증상 → 원인 ---------- */
