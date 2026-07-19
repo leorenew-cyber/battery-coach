@@ -128,7 +128,7 @@
     <button class="tab on" data-t="soh">SOH·수명 추정</button>
     <button class="tab" data-t="symptom">증상 → 원인</button>
     <button class="tab" data-t="vehicle">차종별 정보</button>
-    <button class="tab" data-t="balance">셀 밸런싱</button>
+    <button class="tab" data-t="balance">셀 전압 히트맵</button>
     <button class="tab" data-t="degrade">열화 시뮬레이션</button>
     <button class="tab" data-t="swell">고율방전·스웰링</button>
     <button class="tab" data-t="history">점검 이력</button>
@@ -234,30 +234,36 @@
     <p class="disc">※ 사양은 대표값이며 연식·트림에 따라 다를 수 있습니다. 정확한 값은 차량 매뉴얼을 확인하세요.</p>
   </section>
 
-  <!-- ===================== BALANCE ===================== -->
+  <!-- ===================== BALANCE (셀 전압 히트맵) ===================== -->
   <section class="panel" id="balance">
     <div class="card">
-      <h2>셀·모듈 밸런싱 점검</h2>
-      <p class="sub">각 셀(모듈)의 전압을 입력하면 편차와 불량 의심 셀을 찾아줍니다.</p>
+      <h2>셀 전압 히트맵 분석</h2>
+      <p class="sub">스캐너에 표시된 셀 전압 전체를 붙여넣으면 모듈별 히트맵으로 저전압 집중 위치를 찾아내고,
+        편차를 10축 검진 S1에 바로 반영합니다.</p>
       <div class="row">
         <div>
-          <label>셀(모듈) 개수 <span class="hint">2~40</span></label>
-          <input id="b_count" type="number" min="2" max="40" value="14">
+          <label>차종 <span class="hint">셀·모듈 수 자동</span></label>
+          <select id="b_veh" onchange="bVeh()"></select>
         </div>
         <div>
-          <label>허용 편차 기준 <span class="hint">V</span></label>
-          <input id="b_thr" type="number" step="0.01" value="0.20">
+          <label>위험 편차 임계 <span class="hint">mV</span></label>
+          <input id="b_thr" type="number" step="5" value="40">
         </div>
       </div>
-      <button class="btn sec" onclick="buildCells()">입력칸 만들기</button>
+      <label>셀 전압 붙여넣기 <span class="hint">공백·쉼표·줄바꿈 구분, V 또는 mV 단위 자동 인식</span></label>
+      <textarea id="b_paste" rows="3" placeholder="예: 3.79 3.80 3.81 3.82 ... (72개)"
+        style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:13.5px;font-family:inherit;resize:vertical"></textarea>
+      <button class="btn sec" onclick="pasteCells()">붙여넣은 값 → 입력칸 채우기</button>
       <div class="cellgrid" id="b_cells"></div>
-      <button class="btn" onclick="calcBalance()" style="margin-top:14px">편차 분석하기</button>
+      <button class="btn" onclick="calcBalance()" style="margin-top:14px">히트맵 분석하기</button>
       <div class="result" id="bal_out">
         <div class="kv"><span>평균 전압</span><b id="bal_avg">–</b></div>
         <div class="kv"><span>최고 / 최저</span><b id="bal_mm">–</b></div>
-        <div class="kv"><span>최대 편차 (Max−Min)</span><b id="bal_dev">–</b></div>
+        <div class="kv"><span>셀간 편차 (Max−Min)</span><b id="bal_dev">–</b></div>
         <div class="kv"><span>판정</span><b id="bal_state">–</b></div>
+        <div id="bal_heat" style="margin-top:12px"></div>
         <div id="bal_flags" style="margin-top:10px"></div>
+        <button class="btn sec" onclick="devToSOH()" style="margin-top:10px">📥 최고/최저 전압을 SOH 검진(S1)에 반영</button>
         <div class="saverow">
           <input id="bal_cust" placeholder="고객명 / 차량번호">
           <input id="bal_veh" placeholder="차종 (선택)">
@@ -266,7 +272,8 @@
         </div>
       </div>
     </div>
-    <p class="disc">※ 셀 화학(NiMH/리튬)에 따라 정상 전압 범위가 다릅니다. 리튬 셀은 과방전(2.5V 이하)·과충전(4.2V 이상) 시 위험할 수 있습니다.</p>
+    <p class="disc">※ 리튬 폴리머 기준 편차 ≤10mV 양호 · ≥40mV 위험(YF 기준). 모듈 단위 저전압 집중 시
+      전압센싱 라인 문제인지 실제 셀 열화인지 정밀 확인이 필요합니다.</p>
   </section>
 
   <!-- ===================== DEGRADE ===================== -->
@@ -849,54 +856,108 @@ function showVehicle(){
     </div>`;
 }
 
-/* ---------- 4. 셀 밸런싱 ---------- */
-function buildCells(){
-  let n=parseInt(document.getElementById('b_count').value)||0;
-  n=Math.max(2,Math.min(40,n));
-  document.getElementById('b_count').value=n;
+/* ---------- 4. 셀 전압 히트맵 ---------- */
+let _lastCells=null;
+(function initBVeh(){
+  const sel=document.getElementById('b_veh');
+  sel.innerHTML=HK.map((v,i)=>`<option value="${i}">${v.n} (${v.cells}셀/${v.mods}모듈)</option>`).join('');
+  bVeh();
+})();
+function bVeh(){
+  const p=HK[+document.getElementById('b_veh').value];
   const grid=document.getElementById('b_cells');
   let h='';
-  for(let i=1;i<=n;i++){
+  for(let i=1;i<=p.cells;i++){
     h+=`<div class="c"><span class="lb">#${i}</span>
       <input type="number" step="0.001" class="cell" placeholder="V"></div>`;
   }
   grid.innerHTML=h;
+  document.getElementById('soh_veh').value=p.n;
 }
-buildCells();
-function calcBalance(){
+function pasteCells(){
+  const p=HK[+document.getElementById('b_veh').value];
+  const raw=document.getElementById('b_paste').value;
+  let vals=raw.split(/[\s,;\t]+/).map(s=>parseFloat(s)).filter(v=>!isNaN(v));
+  vals=vals.map(v=>v>100?v/1000:v);                 // mV 입력 자동 변환
+  if(!vals.length){ alert('숫자를 찾을 수 없습니다. 셀 전압 값을 붙여넣으세요.'); return; }
+  if(vals.length>p.cells) vals=vals.slice(0,p.cells);
   const inputs=[...document.querySelectorAll('#b_cells .cell')];
-  const vals=inputs.map(i=>parseFloat(i.value)).filter(v=>!isNaN(v));
-  if(vals.length<2){ alert('셀 전압을 2개 이상 입력하세요.'); return; }
+  vals.forEach((v,i)=>{ if(inputs[i]) inputs[i].value=v; });
+  if(vals.length<p.cells) alert(vals.length+'개 값을 채웠습니다. ('+p.cells+'셀 중 — 나머지는 직접 입력하거나 비워두세요)');
+}
+function calcBalance(){
+  const p=HK[+document.getElementById('b_veh').value];
+  const inputs=[...document.querySelectorAll('#b_cells .cell')];
+  const cells=inputs.map((inp,i)=>({i:i+1,v:parseFloat(inp.value)})).filter(c=>!isNaN(c.v));
+  if(cells.length<2){ alert('셀 전압을 2개 이상 입력하세요. (붙여넣기 후 [입력칸 채우기]를 누르세요)'); return; }
+  const vals=cells.map(c=>c.v);
   const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
   const max=Math.max(...vals), min=Math.min(...vals);
-  const dev=max-min;
-  _lastDev=parseFloat(dev.toFixed(3));
-  const thr=parseFloat(document.getElementById('b_thr').value)||0.2;
+  const devMv=(max-min)*1000;
+  _lastDev=parseFloat((max-min).toFixed(3));
+  _lastCells={max,min};
+  const thr=parseFloat(document.getElementById('b_thr').value)||40;
   const out=document.getElementById('bal_out'); out.classList.add('show');
   document.getElementById('bal_avg').textContent=avg.toFixed(3)+' V';
-  document.getElementById('bal_mm').textContent=max.toFixed(3)+' / '+min.toFixed(3)+' V';
+  const maxC=cells.find(c=>c.v===max), minC=cells.find(c=>c.v===min);
+  document.getElementById('bal_mm').textContent=max.toFixed(3)+'V (셀#'+maxC.i+') / '+min.toFixed(3)+'V (셀#'+minC.i+')';
   const devEl=document.getElementById('bal_dev');
-  devEl.textContent=dev.toFixed(3)+' V';
+  devEl.textContent=Math.round(devMv)+' mV';
   const st=document.getElementById('bal_state');
-  if(dev<=thr*0.5){ st.textContent='양호 · 균형 상태'; st.style.color='var(--good)'; }
-  else if(dev<=thr){ st.textContent='주의 · 편차 관찰'; st.style.color='var(--warn)'; }
-  else { st.textContent='불량 의심 · 리밸런싱 필요'; st.style.color='var(--bad)'; }
+  if(devMv<=10){ st.textContent='양호 · 균형 상태 (≤10mV)'; st.style.color='var(--good)'; devEl.style.color='var(--good)'; }
+  else if(devMv<thr){ st.textContent='주의 · 편차 진행 — 관찰 필요'; st.style.color='var(--warn)'; devEl.style.color='var(--warn)'; }
+  else { st.textContent='위험 · 임계('+thr+'mV) 초과 — 셀 밸런싱 필요'; st.style.color='var(--bad)'; devEl.style.color='var(--bad)'; }
 
-  // 이상 셀 표시
-  const flags=document.getElementById('bal_flags');
-  const bad=[];
-  inputs.forEach((inp,idx)=>{
-    const v=parseFloat(inp.value);
-    inp.style.borderColor='';
-    if(isNaN(v))return;
-    if(Math.abs(v-avg)>thr){ bad.push('#'+(idx+1)); inp.style.borderColor='var(--bad)'; }
-  });
-  if(bad.length){
-    flags.innerHTML='<div style="font-size:13px"><b style="color:var(--bad)">편차 초과 셀:</b> '
-      +bad.join(', ')+' — 평균 대비 '+thr+'V 이상 벗어남. 해당 셀/모듈 정밀 점검 권장.</div>';
-  } else {
-    flags.innerHTML='<div style="font-size:13px;color:var(--good)">모든 셀이 허용 편차 이내입니다. ✅</div>';
+  // 히트맵 (모듈별 행)
+  const per=Math.ceil(p.cells/p.mods);
+  const range=Math.max(0.001,max-min);
+  let heat='<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">모듈별 셀 전압 히트맵 (빨강=저전압 · 파랑=고전압)</div>';
+  const modAvg=[];
+  for(let m=0;m<p.mods;m++){
+    const mc=cells.filter(c=>c.i>Math.floor(m*p.cells/p.mods)&&c.i<=Math.floor((m+1)*p.cells/p.mods));
+    modAvg.push(mc.length?mc.reduce((a,c)=>a+c.v,0)/mc.length:null);
+    heat+='<div style="display:flex;align-items:center;gap:3px;margin-bottom:3px">'
+      +'<span style="font-size:10.5px;font-weight:700;color:var(--muted);width:26px;flex:none">M'+(m+1)+'</span>';
+    for(let i=Math.floor(m*p.cells/p.mods)+1;i<=Math.floor((m+1)*p.cells/p.mods);i++){
+      const c=cells.find(x=>x.i===i);
+      if(!c){ heat+='<span style="flex:1;height:26px;border-radius:4px;background:var(--chip)"></span>'; continue; }
+      const rel=(c.v-min)/range;   // 0=최저(빨강) 1=최고(파랑)
+      const col=rel<0.5?'rgba(224,79,79,'+(0.85-rel*1.2)+')':'rgba(43,125,233,'+((rel-0.5)*1.2+0.15)+')';
+      heat+='<span title="셀#'+i+' '+c.v.toFixed(3)+'V" style="flex:1;height:26px;border-radius:4px;background:'+col
+        +';display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--ink)">'+i+'</span>';
+    }
+    heat+='</div>';
   }
+  document.getElementById('bal_heat').innerHTML=heat;
+
+  // 모듈 저전압 집중 분석 (표준 보고서 방식)
+  const flags=document.getElementById('bal_flags');
+  const valid=modAvg.map((v,m)=>({m:m+1,v})).filter(x=>x.v!=null);
+  let msg='';
+  if(valid.length>=2){
+    const lo=valid.reduce((a,b)=>a.v<b.v?a:b), hi=valid.reduce((a,b)=>a.v>b.v?a:b);
+    const gap=(hi.v-lo.v)*1000;
+    const c0=Math.floor((lo.m-1)*p.cells/p.mods)+1, c1=Math.floor(lo.m*p.cells/p.mods);
+    if(gap>20){
+      msg='<div style="font-size:13px"><b style="color:var(--bad)">M'+lo.m+' 모듈(셀#'+c0+'-'+c1+') 저전압 집중</b> — 모듈간 편차 '
+        +Math.round(gap)+'mV. 전압센싱 라인(하니스) 문제인지 실제 셀 열화인지 정밀 확인이 필요합니다. '
+        +'DTC(P1B7x 계열) 동반 시 하니스 점검을 먼저 시행하세요.</div>';
+    } else {
+      msg='<div style="font-size:13px;color:var(--good)">모듈간 편차 '+Math.round(gap)+'mV — 특정 모듈 집중 열화 없음 ✅</div>';
+    }
+  }
+  const badCells=cells.filter(c=>Math.abs(c.v-avg)*1000>thr).map(c=>'#'+c.i);
+  if(badCells.length) msg+='<div style="font-size:13px;margin-top:4px"><b style="color:var(--bad)">평균 대비 '+thr+'mV 초과 셀:</b> '+badCells.join(', ')+'</div>';
+  flags.innerHTML=msg;
+}
+function devToSOH(){
+  if(!_lastCells){ alert('먼저 히트맵 분석을 실행하세요.'); return; }
+  document.getElementById('h_vmax').value=_lastCells.max;
+  document.getElementById('h_vmin').value=_lastCells.min;
+  const idx=document.getElementById('b_veh').value;
+  document.getElementById('h_veh').value=idx; hSpec();
+  document.querySelector('.tab[data-t="soh"]').click();
+  window.scrollTo(0,0);
 }
 
 /* ---------- 5. 극판 열화 시뮬레이션 ---------- */
