@@ -1,0 +1,455 @@
+<title>재생충전 공정 흐름도</title>
+<style>
+  :root {
+    --paper: #FAFAF7;
+    --ink: #1B242C;
+    --ink-soft: #4A555E;
+    --line: #D8D9D2;
+    --steel: #23557E;
+    --steel-soft: #E8EEF4;
+    --grade-a: #1F7A4D;
+    --grade-a-soft: #E7F2EB;
+    --grade-b: #B07600;
+    --grade-b-soft: #F7EFDD;
+    --grade-c: #B5482A;
+    --grade-c-soft: #F6E9E3;
+    --danger: #A6212B;
+    --danger-soft: #F6E6E7;
+    --stage: #33373D;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--stage);
+    font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* ---------- screen chrome ---------- */
+  .toolbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px;
+    color: #C9CDD2; font-size: 13px;
+  }
+  .toolbar b { color: #fff; font-weight: 700; }
+  .toolbar button {
+    margin-left: auto;
+    font: inherit; font-weight: 700;
+    color: #fff; background: var(--steel);
+    border: 0; border-radius: 4px;
+    padding: 7px 16px; cursor: pointer;
+  }
+  .toolbar button:hover { background: #1C4568; }
+  .toolbar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  .stage { padding: 0 16px 24px; overflow: hidden; }
+
+  /* ---------- poster ---------- */
+  .poster {
+    width: 420mm; height: 297mm;
+    background: var(--paper);
+    padding: 9mm 10mm;
+    display: flex; flex-direction: column; gap: 3.2mm;
+    transform-origin: top left;
+    box-shadow: 0 8px 40px rgba(0,0,0,.45);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* header */
+  .head {
+    display: flex; align-items: flex-end; gap: 8mm;
+    border-bottom: 1.1mm solid var(--ink);
+    padding-bottom: 3mm;
+  }
+  .head-id { flex: 1; }
+  .kicker {
+    font-size: 3.4mm; font-weight: 700; letter-spacing: .45em;
+    color: var(--steel); text-transform: uppercase;
+    margin-bottom: 1.4mm;
+  }
+  h1 { font-size: 10.5mm; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
+  .head-sub { font-size: 3.6mm; color: var(--ink-soft); margin-top: 1.6mm; }
+  .motto { text-align: right; flex-shrink: 0; }
+  .motto-main { font-size: 6.2mm; font-weight: 800; line-height: 1.25; }
+  .motto-main em { font-style: normal; color: var(--steel); }
+  .motto-sub { font-size: 3.4mm; font-weight: 700; color: var(--ink-soft); margin-top: 1.2mm; letter-spacing: .2em; }
+
+  /* band label */
+  .band-label {
+    display: flex; align-items: center; gap: 2.5mm;
+    font-size: 3.2mm; font-weight: 800; letter-spacing: .3em;
+    color: var(--ink-soft);
+  }
+  .band-label::after { content: ""; flex: 1; height: .3mm; background: var(--line); }
+  .band-label .dn { color: var(--steel); font-size: 3.6mm; letter-spacing: 0; }
+
+  /* step cards in a row */
+  .steprow { display: flex; align-items: stretch; gap: 0; }
+  .step {
+    flex: 1;
+    background: #fff;
+    border: .5mm solid var(--ink);
+    border-radius: 1.2mm;
+    padding: 2.6mm 3.4mm;
+    display: flex; flex-direction: column; gap: 1.2mm;
+  }
+  .step-no {
+    font-size: 3mm; font-weight: 800; letter-spacing: .18em;
+    color: var(--steel);
+  }
+  .step-title { font-size: 5.4mm; font-weight: 800; line-height: 1.15; }
+  .step ul { list-style: none; }
+  .step li {
+    font-size: 3.3mm; line-height: 1.45; color: var(--ink-soft);
+    padding-left: 3mm; position: relative;
+  }
+  .step li::before {
+    content: ""; position: absolute; left: 0; top: 1.9mm;
+    width: 1.3mm; height: 1.3mm; background: var(--steel);
+  }
+  .step li.no { color: var(--danger); font-weight: 700; }
+  .step li.no::before { background: var(--danger); }
+
+  /* arrow between cards */
+  .arr {
+    flex: 0 0 9mm; align-self: center;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arr svg { width: 7mm; height: 5mm; display: block; }
+
+  /* branch node */
+  .branch {
+    flex: 0 0 34mm;
+    background: var(--ink); color: var(--paper);
+    border-radius: 1.2mm;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 1mm; text-align: center; padding: 2mm;
+  }
+  .branch b { font-size: 4.6mm; font-weight: 800; line-height: 1.2; }
+  .branch span { font-size: 3.1mm; opacity: .85; }
+
+  /* ---------- grade lanes ---------- */
+  .lanes { display: flex; flex-direction: column; gap: 2.2mm; }
+  .lane {
+    display: flex; align-items: stretch; gap: 3mm;
+    border: .5mm solid var(--gc);
+    border-left: 3.2mm solid var(--gc);
+    border-radius: 1.2mm;
+    background: var(--gs);
+    padding: 2.2mm 3mm 2.2mm 3.4mm;
+  }
+  .lane-a { --gc: var(--grade-a); --gs: var(--grade-a-soft); }
+  .lane-b { --gc: var(--grade-b); --gs: var(--grade-b-soft); }
+  .lane-c { --gc: var(--grade-c); --gs: var(--grade-c-soft); }
+
+  .lane-id { flex: 0 0 52mm; display: flex; flex-direction: column; justify-content: center; gap: 1mm; }
+  .lane-grade {
+    display: inline-flex; align-items: baseline; gap: 2mm;
+    font-size: 6.4mm; font-weight: 800; color: var(--gc); line-height: 1;
+  }
+  .lane-grade small { font-size: 4.6mm; font-weight: 800; color: var(--ink); }
+  .lane-mode { font-size: 3.3mm; font-weight: 700; color: var(--ink-soft); }
+
+  .lane-flow { flex: 1; display: flex; align-items: center; gap: 0; }
+  .op {
+    flex: 1; align-self: stretch;
+    background: #fff; border: .4mm solid var(--gc); border-radius: 1mm;
+    padding: 1.8mm 2.6mm;
+    display: flex; flex-direction: column; justify-content: center; gap: .8mm;
+  }
+  .op b { font-size: 4mm; font-weight: 800; line-height: 1.2; }
+  .op span { font-size: 3.1mm; color: var(--ink-soft); line-height: 1.35; }
+  .lane .arr { flex: 0 0 7mm; }
+  .lane .arr svg { width: 5.4mm; height: 4mm; }
+
+  .out {
+    flex: 0 0 58mm; align-self: stretch;
+    background: var(--gc); color: #fff; border-radius: 1mm;
+    padding: 1.8mm 2.8mm;
+    display: flex; flex-direction: column; justify-content: center; gap: .8mm;
+  }
+  .out b { font-size: 4.2mm; font-weight: 800; line-height: 1.25; }
+  .out span { font-size: 3.1mm; opacity: .9; line-height: 1.35; }
+
+  .lane-warn {
+    margin-top: 1.6mm;
+    display: flex; align-items: center; gap: 2mm;
+    background: var(--danger); color: #fff;
+    border-radius: 1mm; padding: 1.4mm 3mm;
+    font-size: 3.5mm; font-weight: 800;
+  }
+  .lane-warn small { font-weight: 400; opacity: .92; font-size: 3.2mm; }
+
+  /* ---------- footer strips ---------- */
+  .strips { display: flex; gap: 3mm; }
+  .strip {
+    flex: 1; border-radius: 1.2mm; padding: 2.4mm 3.2mm;
+    display: flex; flex-direction: column; gap: 1.4mm;
+  }
+  .strip h2 { font-size: 3.4mm; font-weight: 800; letter-spacing: .22em; }
+  .strip ul { list-style: none; }
+  .strip li { font-size: 3.15mm; line-height: 1.5; padding-left: 3mm; position: relative; }
+  .strip li::before {
+    content: ""; position: absolute; left: 0; top: 1.8mm;
+    width: 1.2mm; height: 1.2mm;
+  }
+  .strip li b { font-weight: 800; }
+
+  .strip-rules { background: var(--steel-soft); border: .4mm solid var(--steel); }
+  .strip-rules h2 { color: var(--steel); }
+  .strip-rules li::before { background: var(--steel); }
+
+  .strip-safety { background: var(--danger-soft); border: .4mm solid var(--danger); }
+  .strip-safety h2 { color: var(--danger); }
+  .strip-safety li::before { background: var(--danger); }
+
+  .strip-record { background: #fff; border: .4mm solid var(--ink); }
+  .strip-record h2 { color: var(--ink); }
+  .strip-record li::before { background: var(--ink); }
+  .chain {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 1.2mm;
+    font-size: 3.1mm; font-weight: 700;
+  }
+  .chain i {
+    font-style: normal; background: var(--ink); color: var(--paper);
+    border-radius: .8mm; padding: .7mm 1.8mm;
+  }
+  .chain u { text-decoration: none; color: var(--ink-soft); font-weight: 800; }
+
+  .foot {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 3mm; color: var(--ink-soft);
+    border-top: .3mm solid var(--line); padding-top: 1.8mm;
+  }
+  .foot b { color: var(--ink); }
+
+  /* ---------- print ---------- */
+  @page { size: A3 landscape; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none; }
+    .stage { padding: 0; overflow: visible; height: auto !important; }
+    .poster { transform: none !important; box-shadow: none; }
+  }
+</style>
+
+<div class="toolbar">
+  <span><b>A3 가로</b> · 인쇄 배율 100% · 여백 없음으로 출력하세요</span>
+  <button type="button" onclick="window.print()">인쇄하기</button>
+</div>
+
+<div class="stage">
+<div class="poster">
+
+  <header class="head">
+    <div class="head-id">
+      <div class="kicker">Battery Packtory · Work Standard 01</div>
+      <h1>NiMH 재생충전 공정 전체 흐름도</h1>
+      <div class="head-sub">사용후 토요타 HEV 배터리모듈 · 10A 방전 선별 → 등급별 재생 → 실측 재판정 → 용량 매칭 조립</div>
+    </div>
+    <div class="motto">
+      <div class="motto-main">판정이 먼저,<br><em>작업은 그 다음.</em></div>
+      <div class="motto-sub">수치로 말합니다</div>
+    </div>
+  </header>
+
+  <!-- ===== 공통 시작 ===== -->
+  <div class="band-label"><span class="dn">1</span> 공통 — 입고와 선별</div>
+  <div class="steprow">
+    <div class="step">
+      <div class="step-no">STEP 0</div>
+      <div class="step-title">입고 · 육안 검사</div>
+      <ul>
+        <li>모듈 고유번호 부여 — 이력 기록 시작</li>
+        <li class="no">팽윤 모듈: 수치와 무관, 무조건 탈락</li>
+      </ul>
+    </div>
+    <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#1B242C"/></svg></div>
+    <div class="step">
+      <div class="step-no">STEP 1</div>
+      <div class="step-title">10A 방전 선별</div>
+      <ul>
+        <li>1.5C 가혹 조건 실측 · 첫 방전값 기록</li>
+        <li>말단 전압 급락 = 약한 셀 신호, 함께 기록</li>
+      </ul>
+    </div>
+    <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#1B242C"/></svg></div>
+    <div class="branch">
+      <b>실측 용량으로<br>3등급 분기</b>
+      <span>등급 라벨 부착 후 이동</span>
+    </div>
+  </div>
+
+  <!-- ===== 등급별 경로 ===== -->
+  <div class="band-label"><span class="dn">2</span> 등급별 재생 경로 — 같은 등급끼리만</div>
+  <div class="lanes">
+
+    <div class="lane lane-a">
+      <div class="lane-id">
+        <div class="lane-grade">A <small>3Ah 이상</small></div>
+        <div class="lane-mode">밀폐 유지</div>
+      </div>
+      <div class="lane-flow">
+        <div class="op">
+          <b>등급별 직렬 스트링 CC 충전</b>
+          <span>같은 등급끼리만 스트링 구성 · 분할 충전 + 강제 송풍</span>
+        </div>
+        <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#1F7A4D"/></svg></div>
+        <div class="out">
+          <b>장수명 재생 모듈</b>
+          <span>팩 조립 주력</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="lane lane-b">
+      <div class="lane-id">
+        <div class="lane-grade">B <small>2~3Ah</small></div>
+        <div class="lane-mode">밀폐 유지</div>
+      </div>
+      <div class="lane-flow">
+        <div class="op">
+          <b>심방전 6.0V</b>
+          <span>셀당 1.0V 종지 — 재결정화 범위 확보</span>
+        </div>
+        <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#B07600"/></svg></div>
+        <div class="op">
+          <b>CC 과충전 6Ah 이상</b>
+          <span>저율 밸런싱 · 분할 충전 + 강제 송풍</span>
+        </div>
+        <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#B07600"/></svg></div>
+        <div class="out">
+          <b>재판정 후 등급 재배치</b>
+          <span>회복분 통상 약 2Ah</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="lane lane-c">
+      <div class="lane-id">
+        <div class="lane-grade">C <small>1~2Ah</small></div>
+        <div class="lane-mode">천공 구제 전용 · 폐기 직전 등급</div>
+      </div>
+      <div class="lane-flow">
+        <div class="op">
+          <b>상단 1개소 천공</b>
+          <span>완전 방전 + 휴지 상태에서만 · 보안경 착용</span>
+        </div>
+        <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#B5482A"/></svg></div>
+        <div class="op">
+          <b>10A × 50분 초고율 과충전</b>
+          <span>통제 배기 — 약 8.3Ah 투입</span>
+        </div>
+        <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#B5482A"/></svg></div>
+        <div class="op">
+          <b>스크루 실링 + 버블 누설 검사</b>
+          <span>억지끼움 + 접착제 · 누설 시 재실링</span>
+        </div>
+        <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#B5482A"/></svg></div>
+        <div class="out">
+          <b>단기 사용 등급 · 약 2년</b>
+          <span>4Ah+ 복원 수율 약 50% · 구제품끼리만 조립</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="lane-warn">
+    ⚠ 2Ah 이상 모듈 천공 절대 금지
+    <small>— 살릴 수 있는 수분을 버리는 역선택. 천공 작업대 진입 전 등급 라벨을 반드시 확인한다.</small>
+  </div>
+
+  <!-- ===== 공통 마감 ===== -->
+  <div class="band-label"><span class="dn">3</span> 공통 — 재판정과 조립 (전 등급)</div>
+  <div class="steprow">
+    <div class="step">
+      <div class="step-no">STEP 2</div>
+      <div class="step-title">24시간 휴지</div>
+      <ul>
+        <li>내압 하강 · 상온 복귀 · 분극 해소 후 측정</li>
+        <li class="no">48~72h OCV 7.6V 미만 → 탈락 (미세 단락)</li>
+      </ul>
+    </div>
+    <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#1B242C"/></svg></div>
+    <div class="step">
+      <div class="step-no">STEP 3</div>
+      <div class="step-title">10A 방전 재판정</div>
+      <ul>
+        <li>선별과 동일 조건 실측 — 전후 비교 성립</li>
+        <li>2회차 사이클 값을 최종 판정값으로</li>
+      </ul>
+    </div>
+    <div class="arr"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 4h8V1l6 4-6 4V6H0z" fill="#1B242C"/></svg></div>
+    <div class="step">
+      <div class="step-no">STEP 4</div>
+      <div class="step-title">용량 매칭 조립</div>
+      <ul>
+        <li>±0.3Ah + IR 매칭 · 하부 볼트 규정 토크 전수 체결</li>
+        <li class="no">구제품과 표준품 혼합 조립 금지</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===== 규칙 · 안전 · 기록 ===== -->
+  <div class="strips">
+    <div class="strip strip-rules">
+      <h2>충전 공통 규칙</h2>
+      <ul>
+        <li><b>주 차단 -ΔV</b> (만충 직후 셀당 5~10mV 강하) · <b>보조 차단 40°C</b> — 풍하측 모듈 표면 기준</li>
+        <li><b>타이머 단독 차단 금지</b> — 차단은 반드시 이중화</li>
+        <li>강제 송풍 · 모듈 간 5~10mm 공기 채널 확보</li>
+        <li>충전 말기 열화상 스캔 1회 — 유독 뜨거운 모듈은 스트링 제외 후 개별 재판정</li>
+      </ul>
+    </div>
+    <div class="strip strip-safety">
+      <h2>안전 3대 위험</h2>
+      <ul>
+        <li><b>감전 300~500V</b> — 스트링 구성·해체는 충전기 분리 후 · 절연장갑 · 1인 작업 금지</li>
+        <li><b>KOH 강알칼리</b> — 천공 시 보안경 + 내알칼리 장갑 · 눈 접촉 시 실명 위험</li>
+        <li><b>수소</b> — 작업 구역 화기·스파크·정전기 배제 · 상시 환기 · 배기 가스 흡입 금지</li>
+      </ul>
+    </div>
+    <div class="strip strip-record">
+      <h2>모듈 이력 기록</h2>
+      <div class="chain">
+        <i>모듈 번호</i><u>→</u><i>첫 방전값</i><u>→</u><i>재생 경로</i><u>→</u><i>재판정값</i><u>→</u><i>OCV</i><u>→</u><i>팩 번호</i>
+      </div>
+      <ul>
+        <li>모든 판정은 <b>동일 조건(10A · 동일 컷오프 · 24h+ 휴지 후)</b> 실측으로만 비교</li>
+        <li>기록이 곧 보증 고지의 근거이자 공정 관리의 증거다</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span><b>배터리팩토리 (Battery Packtory)</b> · 내부/파트너 교육용 작업표준</span>
+    <span>근거 문서: 재생충전 공정 전기화학적 타당성 검증 보고서 (2026-08)</span>
+    <span>개정 <b>Rev. 1</b> · 2026-08-14</span>
+  </footer>
+
+</div>
+</div>
+
+<script>
+  (function () {
+    var poster = document.querySelector('.poster');
+    var stage = document.querySelector('.stage');
+    function fit() {
+      poster.style.transform = 'none';
+      var w = poster.offsetWidth, h = poster.offsetHeight;
+      var avail = stage.clientWidth - 32;
+      var s = Math.min(1, avail / w);
+      poster.style.transform = 'scale(' + s + ')';
+      stage.style.height = (h * s + 24) + 'px';
+    }
+    fit();
+    window.addEventListener('resize', fit);
+    window.matchMedia('print').addEventListener('change', function (e) {
+      if (e.matches) { poster.style.transform = 'none'; stage.style.height = 'auto'; }
+      else { fit(); }
+    });
+  })();
+</script>
