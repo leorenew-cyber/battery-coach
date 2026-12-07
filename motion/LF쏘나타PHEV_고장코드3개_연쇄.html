@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:960px;height:720px;overflow:hidden;background:#fff;font-family:'NanumSquareRound','NanumGothic',sans-serif;color:#1e293b}
+#root{position:relative;width:960px;height:720px}
+.hdr{position:absolute;left:40px;top:24px}
+.hdr h1{font-size:30px;font-weight:800;color:#0f1f4b;letter-spacing:-0.5px}
+.hdr p{font-size:15px;color:#64748b;margin-top:6px}
+.cap{position:absolute;left:40px;right:40px;top:430px;height:64px;border-radius:14px;display:flex;align-items:center;padding:0 22px;font-size:21px;font-weight:700}
+.cap b{display:inline-block;min-width:34px;height:34px;border-radius:17px;color:#fff;text-align:center;line-height:34px;margin-right:14px;font-size:18px}
+.cards{position:absolute;left:40px;right:40px;top:510px;height:140px;display:flex;align-items:stretch;gap:0}
+.card{flex:1;border-radius:14px;padding:14px 16px;border:3px solid transparent;transition:none}
+.card .s{font-size:14px;font-weight:700}
+.card .c{font-size:34px;font-weight:800;margin:4px 0 2px;font-family:'NanumSquareRound',monospace;letter-spacing:1px}
+.card .d{font-size:16px;font-weight:800;color:#1e293b}
+.card .e{font-size:13px;color:#475569;margin-top:4px;line-height:1.35}
+.arr{width:44px;display:flex;align-items:center;justify-content:center}
+.c1{background:#fde2e2}.c1 .s,.c1 .c{color:#b91c1c}
+.c2{background:#fef3c7}.c2 .s,.c2 .c{color:#b45309}
+.c3{background:#dbeafe}.c3 .s,.c3 .c{color:#1d4ed8}
+.ftr{position:absolute;left:0;right:0;bottom:0;height:52px;background:#0f1f4b;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font-size:16px;font-weight:700}
+.ftr span:last-child{font-weight:400;font-size:15px;opacity:.9}
+.sum{position:absolute;left:40px;right:40px;top:430px;height:64px;border-radius:14px;background:#ecfdf5;border:2px solid #10b981;display:flex;align-items:center;padding:0 20px;font-size:17px;color:#065f46;font-weight:700;line-height:1.35}
+</style></head>
+<body><div id="root">
+<div class="hdr"><h1>고장코드 3개는 "한 번의 사건"으로 읽힙니다</h1>
+<p>LF쏘나타 PHEV · 진단기 표시 명칭 기준 해석 · 3개 모두 "과거" 코드 · 개념 모식도 (실측 아님)</p></div>
+
+<svg id="stage" width="960" height="330" style="position:absolute;left:0;top:92px" viewBox="0 92 960 330">
+  <defs>
+    <linearGradient id="gOk" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#22c55e"/><stop offset="1" stop-color="#86efac"/></linearGradient>
+    <linearGradient id="gBad" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#dc2626"/><stop offset="1" stop-color="#f87171"/></linearGradient>
+  </defs>
+  <!-- battery pack -->
+  <rect x="30" y="112" width="470" height="250" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="48" y="140" font-size="17" font-weight="800" fill="#0f1f4b">고전압 배터리팩</text>
+  <text x="482" y="140" font-size="13" fill="#64748b" text-anchor="end">셀 96개 직렬 (16개만 표시)</text>
+  <g id="cells"></g>
+  <line id="limit" x1="44" x2="486" y1="172" y2="172" stroke="#dc2626" stroke-width="2" stroke-dasharray="7 5"/>
+  <rect x="428" y="153" width="60" height="17" rx="4" fill="#f8fafc"/><text id="limitTxt" x="486" y="166" font-size="12" fill="#dc2626" text-anchor="end" font-weight="700">상한 전압</text>
+  <g id="weakTag" opacity="0">
+    <rect id="weakBox" x="0" y="300" width="120" height="44" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+    <text id="weakT1" x="0" y="318" font-size="13" fill="#b91c1c" font-weight="800" text-anchor="middle">용량 줄어든 셀</text>
+    <text id="weakT2" x="0" y="336" font-size="12" fill="#b91c1c" text-anchor="middle">먼저 가득 참!</text>
+  </g>
+  <!-- wires -->
+  <line x1="500" y1="236" x2="560" y2="236" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+  <line x1="660" y1="236" x2="720" y2="236" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+  <!-- relay -->
+  <rect x="548" y="166" width="124" height="128" rx="14" id="relayBox" fill="#fff" stroke="#94a3b8" stroke-width="2"/>
+  <text x="610" y="188" font-size="14" font-weight="800" fill="#0f1f4b" text-anchor="middle">메인 릴레이</text>
+  <circle cx="572" cy="236" r="7" fill="#334155"/><circle cx="648" cy="236" r="7" fill="#334155"/>
+  <line id="contact" x1="572" y1="236" x2="648" y2="236" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+  <text id="relayState" x="610" y="282" font-size="15" font-weight="800" text-anchor="middle" fill="#16a34a">ON (붙음)</text>
+  <g id="spark" opacity="0">
+    <path d="M610 206 l-10 22 h10 l-8 22 l22 -30 h-11 l9 -14z" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+  </g>
+  <!-- inverter -->
+  <rect x="720" y="150" width="210" height="148" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="825" y="176" font-size="17" font-weight="800" fill="#0f1f4b" text-anchor="middle">인버터 / 모터</text>
+  <text x="825" y="196" font-size="12" fill="#64748b" text-anchor="middle">충전 · 회생제동 전기가 들어옴</text>
+  <g id="motor"><circle cx="825" cy="258" r="32" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+    <g id="rotor"><line x1="825" y1="232" x2="825" y2="284" stroke="#475569" stroke-width="4"/><line x1="799" y1="258" x2="851" y2="258" stroke="#475569" stroke-width="4"/></g></g>
+  <!-- flow dots -->
+  <g id="dots"></g>
+  <!-- voltage meters -->
+  <g id="meters" opacity="0">
+    <rect x="530" y="312" width="400" height="76" rx="10" fill="#fff" stroke="#cbd5e1"/>
+    <text x="546" y="334" font-size="13" fill="#475569" font-weight="700">배터리 쪽 전압</text>
+    <rect x="546" y="344" width="160" height="16" rx="8" fill="#e2e8f0"/><rect id="mB" x="546" y="344" width="150" height="16" rx="8" fill="#22c55e"/>
+    <text x="740" y="334" font-size="13" fill="#475569" font-weight="700">인버터 쪽 전압</text>
+    <rect x="740" y="344" width="160" height="16" rx="8" fill="#e2e8f0"/><rect id="mI" x="740" y="344" width="150" height="16" rx="8" fill="#22c55e"/>
+    <text id="vB" x="706" y="379" font-size="12" fill="#334155" text-anchor="end" font-weight="700"></text>
+    <text id="vI" x="900" y="379" font-size="12" fill="#334155" text-anchor="end" font-weight="700"></text>
+    <g id="gapTag" opacity="0"><rect x="600" y="364" width="250" height="22" rx="11" fill="#1d4ed8"/>
+      <text x="725" y="380" font-size="13" fill="#fff" text-anchor="middle" font-weight="800">양쪽 전압이 순간적으로 벌어짐</text></g>
+  </g>
+</svg>
+
+<div class="cap" id="cap"><b id="capN"></b><span id="capT"></span></div>
+<div class="sum" id="sum" style="opacity:0"><div><span style="font-size:15px;color:#047857">입고 당시 현재값</span><br>메인 릴레이 ON · BMS 고장 NO · 과충전 보호 NO · 팩 364.9V ≈ 인버터 364V → <span style="color:#b91c1c">지금은 풀려 있음</span></div></div>
+
+<div class="cards">
+  <div class="card c1" id="k1"><div class="s">① 시작</div><div class="c">P0DE7</div><div class="d">고전압 배터리 과전압</div><div class="e">약한 셀 전압이 충전 끝에서 상한을 넘음</div></div>
+  <div class="arr"><svg width="30" height="30" id="a1"><path d="M6 4 L26 15 L6 26z" fill="#94a3b8"/></svg></div>
+  <div class="card c2" id="k2"><div class="s">② 보호 동작</div><div class="c">P1BBA</div><div class="d">BMS 과충전 차단회로 활성화</div><div class="e">배터리를 지키려고 고전압 릴레이를 끊음</div></div>
+  <div class="arr"><svg width="30" height="30" id="a2"><path d="M6 4 L26 15 L6 26z" fill="#94a3b8"/></svg></div>
+  <div class="card c3" id="k3"><div class="s">③ 결과 기록</div><div class="c">P1B25</div><div class="d">인버터·배터리 전압 편차</div><div class="e">릴레이가 끊겨 양쪽 전압이 벌어짐</div></div>
+</div>
+
+<div class="ftr"><span><svg width="14" height="18" viewBox="0 0 14 18" style="vertical-align:-3px;margin-right:6px"><path d="M8 0 L0 10 H6 L4 18 L14 6 H8z" fill="#facc15"/></svg>배터리코치 | 배터리팩토리</span><span>빼지 않고 읽습니다. 수치로 말합니다.</span></div>
+</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const N=16, WEAK=10, cx0=48, cw=22, gap=5.4, TOPY=172, bot=300;
+const cellsG=document.getElementById('cells'); const cells=[];
+for(let i=0;i<N;i++){const x=cx0+i*(cw+gap);
+  const bg=document.createElementNS(NS,'rect');Object.entries({x,y:TOPY-8,width:cw,height:bot-TOPY+8,rx:4,fill:'#e2e8f0',stroke:'#94a3b8'}).forEach(([k,v])=>bg.setAttribute(k,v));
+  const cap=document.createElementNS(NS,'rect');Object.entries({x:x+6,y:TOPY-13,width:cw-12,height:5,rx:1,fill:'#94a3b8'}).forEach(([k,v])=>cap.setAttribute(k,v));
+  const f=document.createElementNS(NS,'rect');f.setAttribute('x',x+2);f.setAttribute('width',cw-4);f.setAttribute('rx',3);
+  cellsG.append(cap,bg,f);cells.push({bg,f,x});}
+const wx=cells[WEAK].x+cw/2;
+weakBox.setAttribute('x',wx-60);weakT1.setAttribute('x',wx);weakT2.setAttribute('x',wx);
+weakBox.setAttribute('y',306);weakT1.setAttribute('y',325);weakT2.setAttribute('y',342);
+const dotsG=document.getElementById('dots');const dots=[];
+for(let i=0;i<8;i++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',5);c.setAttribute('fill','#f59e0b');c.setAttribute('cy',236);dotsG.append(c);dots.push(c);}
+
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const p=(t,a,b)=>cl((t-a)/(b-a));
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const caps=[
+ [0,'#fde2e2','#dc2626','1','충전 중 — <span style="color:#b91c1c">용량 줄어든 셀</span>이 같은 전기를 받아도 먼저 가득 참'],
+ [1,'#fde2e2','#dc2626','1','가장 약한 셀이 상한 전압을 넘음 → 팩은 <span style="color:#b91c1c">과전압</span>으로 판단 (P0DE7)'],
+ [2,'#fef3c7','#d97706','2','배터리를 지키는 과충전 차단회로가 <span style="color:#b45309">고전압 릴레이를 끊음</span> (P1BBA)'],
+ [3,'#dbeafe','#2563eb','3','릴레이가 끊기자 인버터 쪽과 배터리 쪽 <span style="color:#1d4ed8">전압이 벌어짐</span> (P1B25)'],
+];
+let lastCap=-1;
+function setCap(i){if(i===lastCap)return;lastCap=i;const c=caps[i];cap.style.background=c[1];capN.style.background=c[2];capN.textContent=c[3];capT.innerHTML=c[4];}
+
+function render(t){
+  // header/global fade
+  root.style.opacity = ease(p(t,0,0.6)) * (1-p(t,19.4,20));
+  // ---- charge (1 - 4.6)
+  const ch=ease(p(t,0.8,4.6));
+  const reset=ease(p(t,13,14.5)); // cells settle back after event (summary)
+  cells.forEach((c,i)=>{
+    const base=0.42+0.04*((i*7)%5)/4;
+    let lvl = i===WEAK ? 0.40+ch*0.62 : base+ch*0.25;
+    if(i===WEAK && t>4.6) lvl=1.02;
+    // after relay open charging stops; at summary, settle to normal
+    if(i===WEAK) lvl = lvl*(1-reset) + 0.66*reset;
+    lvl=cl(lvl,0,1.03);
+    const h=(bot-TOPY)*lvl; c.f.setAttribute('y',bot-h); c.f.setAttribute('height',h);
+    const bad = i===WEAK && t>1.2 && reset<1;
+    c.f.setAttribute('fill', bad?'url(#gBad)':'url(#gOk)');
+    if(i===WEAK){const fl = (t>4.4&&t<6.2)? (Math.sin(t*18)>0?1:0):0;
+      c.bg.setAttribute('stroke', fl? '#dc2626':'#94a3b8'); c.bg.setAttribute('stroke-width', (t>4.4&&reset<1)?3:1);}
+  });
+  limit.setAttribute('stroke-width', (t>4.4&&t<6.2&&Math.sin(t*18)>0)?4:2);
+  weakTag.setAttribute('opacity', p(t,1.6,2.2)*(1-p(t,12.6,13.2)));
+  // ---- relay
+  const open = ease(p(t,6.0,6.5)) * (1-ease(p(t,13,13.8)));
+  const ang = -25*open*Math.PI/180, L=76;
+  contact.setAttribute('x2', 572+L*Math.cos(ang)); contact.setAttribute('y2', 236+L*Math.sin(ang));
+  contact.setAttribute('stroke', open>0.05?'#d97706':'#334155');
+  relayState.textContent = open>0.5?'OFF (끊김!)':'ON (붙음)';
+  relayState.setAttribute('fill', open>0.5?'#d97706':'#16a34a');
+  relayBox.setAttribute('stroke', open>0.05?'#d97706':'#94a3b8'); relayBox.setAttribute('stroke-width', open>0.05?3:2);
+  spark.setAttribute('opacity', (t>6.0&&t<7.0)? (Math.sin(t*30)>-0.3?1:0.2):0);
+  // ---- flow dots (inverter -> battery) while charging, stop when open
+  const flowing = t>0.8 && t<6.05;
+  dots.forEach((d,i)=>{ const ph=((t*1.2+i/8)%1); const x=720-ph*220;
+    const visible = flowing && !(x>560&&x<660&&false);
+    d.setAttribute('cx',x); d.setAttribute('opacity', visible? (x<505?0:1):0);});
+  rotor.setAttribute('transform',`rotate(${(flowing? t*240 : 6.05*240)%360} 825 258)`);
+  // ---- meters
+  meters.setAttribute('opacity', p(t,8.4,9.0));
+  const drop = ease(p(t,9.4,10.4))*(1-ease(p(t,13,14)));
+  mI.setAttribute('width', 150-95*drop); mI.setAttribute('fill', drop>0.1?'#2563eb':'#22c55e');
+  gapTag.setAttribute('opacity', p(t,10.2,10.6)*(1-p(t,12.8,13.2)));
+  const fin=p(t,14,14.5);
+  vB.textContent = fin>0?'364.9V':''; vI.textContent= fin>0?'364V':'';
+  vB.setAttribute('opacity',fin); vI.setAttribute('opacity',fin);
+  // ---- caption
+  if(t<4.5) setCap(0); else if(t<6.0) setCap(1); else if(t<9.4) setCap(2); else setCap(3);
+  const capVis = p(t,0.6,1.0)*(1-p(t,13,13.4));
+  cap.style.opacity=capVis;
+  sum.style.opacity=p(t,13.4,14.0);
+  // ---- cards
+  const on=[4.7,6.6,10.4];
+  ['k1','k2','k3'].forEach((id,i)=>{const el=document.getElementById(id);
+    const a=p(t,on[i],on[i]+0.5); const pulse = (t>on[i]&&t<on[i]+0.9)? 1+0.05*Math.sin((t-on[i])*Math.PI/0.9):1;
+    el.style.opacity=0.22+0.78*a; el.style.transform=`scale(${pulse}) translateY(${(1-a)*10}px)`;
+    el.style.borderColor = (t>on[i] && t<13) ? ['#dc2626','#d97706','#2563eb'][i] : 'transparent';
+    if(t>=14) el.style.borderColor='#10b981';
+  });
+  a1.querySelector('path').setAttribute('fill', t>6.6?'#475569':'#cbd5e1');
+  a2.querySelector('path').setAttribute('fill', t>10.4?'#475569':'#cbd5e1');
+}
+window.render=render;
+if(!location.hash.includes('capture')){const s=performance.now();(function loop(){render(((performance.now()-s)/1000)%20);requestAnimationFrame(loop)})();}
+</script></body></html>
