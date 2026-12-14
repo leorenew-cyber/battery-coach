@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>9번 셀 1.02V — 과방전은 되돌릴 수 없습니다</title>
+<style>
+@font-face{font-family:Pretendard;font-weight:400;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2) format('woff2')}
+@font-face{font-family:Pretendard;font-weight:600;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2) format('woff2')}
+@font-face{font-family:Pretendard;font-weight:700;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2) format('woff2')}
+@font-face{font-family:Pretendard;font-weight:800;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2) format('woff2')}
+:root{--red:#ff453a;--amber:#ffb020;--green:#2fe38f;--cu:#ff8a3d;--ink:#eef3fb;--mute:#93a1b8}
+html,body{margin:0;background:#060a12;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:Pretendard,sans-serif;color:var(--ink)}
+canvas{position:absolute;inset:0;display:block}
+#ui{position:absolute;inset:0;pointer-events:none}
+#ui>*{position:absolute;will-change:transform,opacity}
+#vignette{inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(2,4,9,.72) 100%)}
+#fade{inset:0;background:#060a12;opacity:0}
+.tag{left:0;top:0;font-weight:700;white-space:nowrap}
+.num{font-size:15px;color:#0b1220;background:rgba(238,243,251,.9);border-radius:5px;padding:1px 5px;min-width:14px;text-align:center}
+.num.bad{background:var(--red);color:#fff}
+.volt{font-size:14px;color:#bfe9d3;font-variant-numeric:tabular-nums}
+.volt.bad{font-size:34px;font-weight:800;color:#fff;background:var(--red);padding:4px 14px;border-radius:10px;box-shadow:0 0 34px rgba(255,69,58,.65)}
+.line-label{font-size:20px;color:#ffd0cc;background:rgba(120,16,12,.72);border:1px solid rgba(255,90,80,.8);border-radius:8px;padding:6px 12px}
+.layer{font-size:22px;padding:6px 14px;border-radius:999px;background:rgba(10,16,28,.82);border:1.5px solid rgba(255,255,255,.28)}
+.layer i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.call{font-size:24px;padding:9px 18px;border-radius:12px;background:rgba(18,10,4,.86);border:1.5px solid var(--cu);color:#ffd9bd}
+.call.hot{border-color:var(--red);background:rgba(60,6,4,.9);color:#fff;font-size:30px;font-weight:800;box-shadow:0 0 40px rgba(255,69,58,.7)}
+
+#title{left:84px;top:66px}
+#title .k{font-size:22px;font-weight:700;letter-spacing:.04em;color:var(--amber)}
+#title h1{margin:10px 0 0;font-size:86px;line-height:1;font-weight:800;letter-spacing:-.02em}
+#title h1 b{color:var(--red)}
+#title p{margin:16px 0 0;font-size:36px;font-weight:600;color:#cfd8e6}
+
+#steps{right:84px;top:74px;display:flex;gap:10px}
+#steps span{font-size:19px;font-weight:700;padding:8px 16px;border-radius:999px;color:var(--mute);border:1.5px solid rgba(147,161,184,.35);background:rgba(8,13,23,.6)}
+#steps span.on{color:#0b1220;background:var(--amber);border-color:var(--amber)}
+
+.cap{left:0;right:0;bottom:66px;text-align:center}
+.cap div{display:inline-block;max-width:1500px;font-size:43px;line-height:1.38;font-weight:700;padding:20px 42px;border-radius:20px;background:rgba(6,10,18,.84);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 50px rgba(0,0,0,.5)}
+.cap b{color:var(--amber);font-weight:800}
+.cap b.r{color:var(--red)}
+.cap b.c{color:var(--cu)}
+
+#hud{right:84px;top:150px;width:520px;padding:22px 26px 20px;border-radius:20px;background:rgba(8,13,23,.88);border:1px solid rgba(255,255,255,.16)}
+#hud .h{font-size:22px;font-weight:700;color:var(--mute)}
+#hud .v{font-size:70px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
+#hud .v small{font-size:26px;font-weight:700;margin-left:14px}
+#hud svg{display:block;margin-top:8px}
+
+#stamp{left:0;top:0;text-align:center;font-weight:800;color:var(--red);border:6px solid var(--red);border-radius:16px;padding:10px 30px 12px;background:rgba(40,4,3,.82);box-shadow:0 0 60px rgba(255,69,58,.5)}
+#stamp .a{font-size:58px;line-height:1.1;letter-spacing:.04em}
+#stamp .b{font-size:24px;color:#ffd0cc;margin-top:2px}
+
+.dtc{left:1120px;width:700px;padding:26px 32px;border-radius:22px;background:rgba(8,13,23,.92);border:1px solid rgba(255,255,255,.16);border-left:10px solid var(--red)}
+.dtc .code{font-size:60px;font-weight:800;letter-spacing:.02em;line-height:1}
+.dtc .code small{font-size:22px;font-weight:700;color:var(--mute);margin-left:14px;letter-spacing:0}
+.dtc .name{font-size:34px;font-weight:800;color:var(--amber);margin-top:12px}
+.dtc .why{font-size:26px;font-weight:600;color:#cfd8e6;margin-top:10px;line-height:1.4}
+#dtc1{top:300px}#dtc2{top:560px}
+
+#final{left:0;right:0;top:330px;text-align:center}
+#final .s{font-size:40px;font-weight:700;color:#cfd8e6}
+#final h2{margin:18px 0 0;font-size:112px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+#final h2 b{color:var(--red)}
+#final .t{margin-top:34px;font-size:36px;font-weight:700;color:var(--amber)}
+#brand{right:84px;bottom:30px;font-size:21px;font-weight:700;color:rgba(238,243,251,.55);letter-spacing:.06em}
+</style>
+<script type="importmap">
+{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1920" height="1080"></canvas>
+  <div id="ui">
+    <div id="vignette"></div>
+    <div id="labels" style="inset:0"></div>
+    <div id="fade"></div>
+
+    <div id="title">
+      <div class="k">HEV 리튬폴리머 배터리 · 셀 진단</div>
+      <h1>9번 셀 <b>1.02V</b></h1>
+      <p>과방전은 되돌릴 수 없습니다</p>
+    </div>
+
+    <div id="steps"><span>① 과방전</span><span>② 구리 용출</span><span>③ 내부 단락</span><span>④ 판정</span></div>
+
+    <div class="cap" id="cap1"><div>리튬폴리머 셀은 약 <b>3V 아래</b>로 내려가면 <b class="r">과방전 영역</b>입니다</div></div>
+    <div class="cap" id="cap2"><div>1V대까지 떨어지면, 음극의 <b class="c">구리 집전체</b>가<br>전해질에 <b class="c">녹아 나오기</b> 시작합니다</div></div>
+    <div class="cap" id="cap3"><div>다시 충전하면 이 구리가 <b class="c">엉뚱한 곳에 달라붙어</b><br>셀 내부에 <b class="r">미세한 단락 통로</b>를 만듭니다</div></div>
+    <div class="cap" id="cap4"><div>충전기로 전압만 끌어올려도 <b>다시 스스로 방전</b>되고,<br><b class="r">발열 위험</b>도 큽니다</div></div>
+    <div class="cap" id="cap5"><div>9번 셀은 재생 대상이 아니라 <b class="r">폐기 대상</b>입니다</div></div>
+
+    <div id="hud">
+      <div class="h" id="hudH">9번 셀 · 충전기로 재충전</div>
+      <div class="v"><span id="hudV">1.02</span>V<small id="hudS"></small></div>
+      <svg width="520" height="150" viewBox="0 0 520 150">
+        <line x1="0" y1="52" x2="520" y2="52" stroke="#ff453a" stroke-width="1.5" stroke-dasharray="6 6" opacity=".8"/>
+        <text x="514" y="44" text-anchor="end" font-size="16" font-weight="700" fill="#ff8f88" font-family="Pretendard">3.0V</text>
+        <line x1="0" y1="148" x2="520" y2="148" stroke="#93a1b8" stroke-width="1" opacity=".5"/>
+        <path id="hudP" d="" fill="none" stroke="#2fe38f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle id="hudD" r="8" fill="#fff"/>
+      </svg>
+    </div>
+
+    <div id="stamp"><div class="a">폐기 대상</div><div class="b">9번 셀 · 1.02V · 재생 불가</div></div>
+
+    <div class="dtc" id="dtc1">
+      <div class="code">P1B96<small>BMS 고장코드</small></div>
+      <div class="name">전압센싱 이상</div>
+      <div class="why">BMS가 <b style="color:#fff">9번 셀</b>의 비정상 전압을 보고 기록</div>
+    </div>
+    <div class="dtc" id="dtc2">
+      <div class="code">P1B70<small>BMS 고장코드</small></div>
+      <div class="name">고전압 배터리 저전압</div>
+      <div class="why">팩이 <b style="color:#fff">부하를 견디지 못하는 것</b>을 보고 기록</div>
+    </div>
+
+    <div id="final">
+      <div class="s">9번 셀 1.02V</div>
+      <h2>과방전은 <b>되돌릴 수 없습니다</b></h2>
+      <div class="t">재생이 아니라, 해당 셀 폐기 · 교체가 답입니다</div>
+    </div>
+    <div id="brand">배터리코치</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const W = 1920, H = 1080;
+const DURATION = 38;
+window.DURATION = DURATION;
+
+/* ---------- helpers ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ss = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+const easeOut = k => 1 - Math.pow(1 - clamp(k), 3);
+const vis = (t, a, b, d = 0.45) => ss(t, a, a + d) * (1 - ss(t, b - d, b));
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let r = Math.imul(seed ^ seed >>> 15, 1 | seed); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; }; }
+const $ = id => document.getElementById(id);
+
+/* ---------- renderer ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060a12);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+const camera = new THREE.PerspectiveCamera(35, W / H, 0.1, 200);
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(4, 8, 6); scene.add(key);
+const rim = new THREE.DirectionalLight(0x6fa8ff, 1.2); rim.position.set(-6, 3, -5); scene.add(rim);
+
+const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4, type: THREE.HalfFloatType });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.6, 0.55, 0.9);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* =====================================================================
+   WORLD A — 배터리 모듈 (파우치 셀 12장)
+   ===================================================================== */
+const pack = new THREE.Group(); scene.add(pack);
+const N = 12, BAD = 8, PITCH = 0.36;                 // BAD = 9번 셀 (index 8)
+const cellX = i => (i - (N - 1) / 2) * PITCH;
+const BAR_Y = 1.45, BAR_K = 0.5;                     // 막대 높이 = 전압 × 0.5
+const baseV = [3.74, 3.75, 3.73, 3.74, 3.76, 3.74, 3.73, 3.75, 3.74, 3.75, 3.74, 3.73];
+
+const cellGeo = new RoundedBoxGeometry(0.27, 1.7, 2.6, 4, 0.06);
+const pouchMat = new THREE.MeshStandardMaterial({ color: 0xaab3c2, metalness: 0.85, roughness: 0.38 });
+const badMat = pouchMat.clone(); badMat.emissive = new THREE.Color(0xff2a1a); badMat.emissiveIntensity = 0;
+const tabCu = new THREE.MeshStandardMaterial({ color: 0xc8733a, metalness: 1, roughness: 0.3 });
+const tabAl = new THREE.MeshStandardMaterial({ color: 0xdfe5ee, metalness: 1, roughness: 0.3 });
+const tabGeo = new THREE.BoxGeometry(0.05, 0.26, 0.55);
+const cells = [], bars = [];
+for (let i = 0; i < N; i++) {
+  const g = new THREE.Group(); g.position.x = cellX(i);
+  g.add(new THREE.Mesh(cellGeo, i === BAD ? badMat : pouchMat));
+  const a = new THREE.Mesh(tabGeo, tabCu); a.position.set(0, 0.97, 0.7); g.add(a);
+  const b = new THREE.Mesh(tabGeo, tabAl); b.position.set(0, 0.97, -0.7); g.add(b);
+  pack.add(g); cells.push(g);
+  const bm = new THREE.MeshStandardMaterial({ color: 0x0d3a25, emissive: 0x2fe38f, emissiveIntensity: 1.25, roughness: 0.5 });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 0.2), bm); pack.add(bar); bars.push(bar);
+}
+// 트레이 · 엔드플레이트
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a2231, metalness: 0.6, roughness: 0.5 });
+const tray = new THREE.Mesh(new RoundedBoxGeometry(N * PITCH + 0.5, 0.16, 3.0, 3, 0.05), darkMat); tray.position.y = -0.95; pack.add(tray);
+for (const s of [-1, 1]) { const e = new THREE.Mesh(new RoundedBoxGeometry(0.12, 1.75, 2.7, 3, 0.04), darkMat); e.position.set(s * (N * PITCH / 2 + 0.1), 0, 0); pack.add(e); }
+const grid = new THREE.GridHelper(40, 80, 0x1c2a44, 0x111a2c); grid.position.y = -1.04; pack.add(grid);
+// 3.0V 경계면
+const limit = new THREE.Mesh(new THREE.BoxGeometry(N * PITCH + 0.5, 0.012, 0.9),
+  new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55, depthWrite: false }));
+limit.position.y = BAR_Y + 3.0 * BAR_K; pack.add(limit);
+const badLight = new THREE.PointLight(0xff3020, 0, 6); pack.add(badLight);
+
+/* =====================================================================
+   WORLD B — 9번 셀 내부 단면
+   구리 집전체 | 음극(흑연) | 분리막 | 양극 | 알루미늄 집전체
+   ===================================================================== */
+const inside = new THREE.Group(); inside.position.set(0, -50, 0); scene.add(inside);
+const SY = 3.2, SZ = 1.6;                           // 단면 높이 · 깊이
+const X = { cu0: -2.62, cu1: -2.3, sep0: -0.15, sep1: 0.15, al0: 2.3, al1: 2.62 };
+
+const cuMat = new THREE.MeshStandardMaterial({ color: 0xc86a2e, metalness: 1, roughness: 0.28 });
+const cuPlate = new THREE.Mesh(new RoundedBoxGeometry(X.cu1 - X.cu0, SY, SZ, 3, 0.03), cuMat); inside.add(cuPlate);
+const alPlate = new THREE.Mesh(new RoundedBoxGeometry(X.al1 - X.al0, SY, SZ, 3, 0.03),
+  new THREE.MeshStandardMaterial({ color: 0xdfe6f0, metalness: 1, roughness: 0.3 }));
+alPlate.position.x = (X.al0 + X.al1) / 2; inside.add(alPlate);
+const sepMat = new THREE.MeshStandardMaterial({ color: 0xf4f7ff, transparent: true, opacity: 0.42, roughness: 0.9, emissive: 0xff2a10, emissiveIntensity: 0, depthWrite: false });
+const sep = new THREE.Mesh(new THREE.BoxGeometry(X.sep1 - X.sep0, SY, SZ), sepMat); inside.add(sep);
+const electrolyte = new THREE.Mesh(new THREE.BoxGeometry(X.al0 - X.cu1, SY, SZ + 0.8),
+  new THREE.MeshBasicMaterial({ color: 0x3fb6ff, transparent: true, opacity: 0.05, depthWrite: false }));
+inside.add(electrolyte);
+
+function cloud(count, x0, x1, rMin, rMax, color, seed, flat) {
+  const r = rng(seed), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15 }), count);
+  for (let i = 0; i < count; i++) {
+    const rad = lerp(rMin, rMax, r());
+    const p = new THREE.Vector3(lerp(x0 + rad * 0.6, x1 - rad * 0.6, r()), lerp(-SY / 2 + rad, SY / 2 - rad, r()), lerp(-SZ / 2 + rad, SZ / 2 - rad - 0.16, r()));
+    e.set(r() * 6.28, r() * 6.28, r() * 6.28); q.setFromEuler(e);
+    m.compose(p, q, new THREE.Vector3(rad, rad * flat, rad)); mesh.setMatrixAt(i, m);
+  }
+  return mesh;
+}
+inside.add(cloud(330, X.cu1, X.sep0, 0.15, 0.24, 0x2a2f38, 11, 0.62));   // 음극: 흑연 플레이크
+inside.add(cloud(420, X.sep1, X.al0, 0.12, 0.19, 0x26355c, 23, 1.0));    // 양극 활물질
+
+/* ----- 구리 입자 ----- */
+const NCU = 760;
+const cuP = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
+  new THREE.MeshStandardMaterial({ color: 0xd9722c, metalness: 0.9, roughness: 0.3, emissive: 0xff6a18, emissiveIntensity: 1.0 }), NCU);
+cuP.frustumCulled = false; inside.add(cuP);
+
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const dendA = new THREE.CatmullRomCurve3([V3(-1.3, 0.62, 0.9), V3(-1.0, 0.4, 0.95), V3(-0.72, 0.55, 0.92), V3(-0.46, 0.27, 0.95), V3(-0.2, 0.36, 0.93), V3(0.0, 0.18, 0.93), V3(0.17, 0.26, 0.93), V3(0.46, 0.12, 0.95)]);
+const dendB = new THREE.CatmullRomCurve3([V3(-1.15, -0.85, 0.92), V3(-0.85, -0.7, 0.95), V3(-0.55, -0.92, 0.92), V3(-0.3, -0.76, 0.94), V3(-0.06, -0.86, 0.94)]);
+const SHORT = dendA.getPoint(1);
+const T_DIS0 = 11.2, T_DIS1 = 17.6, T_CHG0 = 18.8, T_SHORT = 24.2;
+
+const R = rng(77), parts = [];
+const clumps = Array.from({ length: 9 }, () => V3(lerp(-2.1, -0.4, R()), lerp(-1.4, 1.4, R()), lerp(0.84, 0.98, R())));
+for (let i = 0; i < NCU; i++) {
+  const front = R() < 0.7;
+  const o = V3(X.cu1 - 0.02, lerp(-1.5, 1.5, R()), front ? lerp(0.4, 0.82, R()) : lerp(-0.7, 0.4, R()));
+  const w = V3(lerp(X.cu1 + 0.15, R() < 0.18 ? 0.1 : -0.3, Math.pow(R(), 0.8)), clamp(o.y + lerp(-0.7, 0.7, R()), -1.5, 1.5), front ? lerp(0.86, 1.15, R()) : lerp(-0.6, 0.8, R()));
+  const p = { o, w, e: lerp(T_DIS0, T_DIS1, Math.pow(R(), 1.25)), ph: R() * 6.28, fr: lerp(0.7, 1.6, R()), size: lerp(0.034, 0.052, R()) };
+  const g = R();
+  if (g < 0.46) {            // 주 덴드라이트: 분리막을 관통
+    const f = Math.pow(R(), 0.85);
+    const j = 0.11 * (1 - 0.55 * f);
+    p.tg = dendA.getPoint(f).add(V3((R() - .5) * j, (R() - .5) * j * 1.6, (R() - .5) * j * 0.6));
+    p.arr = T_CHG0 + 0.9 + f * (T_SHORT - T_CHG0 - 0.9);
+  } else if (g < 0.64) {     // 두 번째 덴드라이트: 분리막 중간까지
+    const f = Math.pow(R(), 0.85);
+    p.tg = dendB.getPoint(f).add(V3((R() - .5) * 0.1, (R() - .5) * 0.16, (R() - .5) * 0.06));
+    p.arr = T_CHG0 + 1.3 + f * 5.2;
+  } else {                   // 음극 표면 곳곳에 뭉쳐 석출
+    const c = clumps[Math.floor(R() * clumps.length)];
+    p.tg = c.clone().add(V3((R() - .5) * 0.3, (R() - .5) * 0.3, (R() - .5) * 0.08));
+    p.arr = T_CHG0 + 0.8 + R() * 5.0;
+  }
+  parts.push(p);
+}
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+function updateCopper(t) {
+  for (let i = 0; i < NCU; i++) {
+    const p = parts[i];
+    const k = easeOut((t - p.e) / 3.2);
+    _p.lerpVectors(p.o, p.w, k);
+    const d = ss(t, p.arr - 1.3, p.arr);
+    const wob = 0.06 * (1 - d) * k;
+    _p.x += Math.sin(t * p.fr + p.ph) * wob; _p.y += Math.cos(t * p.fr * 0.8 + p.ph * 1.7) * wob; _p.z += Math.sin(t * p.fr * 0.6 + p.ph * 0.5) * wob * 0.5;
+    _p.lerp(p.tg, d);
+    const s = p.size * ss(t, p.e, p.e + 0.5) * (1 + 0.25 * d);
+    _s.set(s, s, s); _m.compose(_p, _q, _s); cuP.setMatrixAt(i, _m);
+  }
+  cuP.instanceMatrix.needsUpdate = true;
+}
+
+/* ----- 단락 이펙트 ----- */
+const spark = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 3.2, 1.2) }));
+spark.position.copy(SHORT); inside.add(spark);
+const hc = document.createElement('canvas'); hc.width = hc.height = 256;
+{ const g = hc.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(255,90,40,1)'); gr.addColorStop(0.35, 'rgba(255,50,20,.55)'); gr.addColorStop(1, 'rgba(255,30,10,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+halo.position.set(0.25, 0.15, 0.95); inside.add(halo);
+const sparkLight = new THREE.PointLight(0xff5a20, 0, 7); sparkLight.position.copy(SHORT).add(V3(0, 0, 0.4)); inside.add(sparkLight);
+const NE = 16;
+const elec = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5, 6) }), NE);
+elec.frustumCulled = false; inside.add(elec);
+
+/* =====================================================================
+   DOM 라벨 (3D 좌표 → 화면 좌표)
+   ===================================================================== */
+const labels = $('labels');
+function tag(cls, html) { const d = document.createElement('div'); d.className = 'tag ' + cls; d.innerHTML = html; d.style.position = 'absolute'; labels.appendChild(d); return d; }
+const _v = new THREE.Vector3();
+function place(el, world, dx = 0, dy = 0, extra = '') {
+  _v.copy(world).project(camera);
+  el.style.transform = `translate(${((_v.x * .5 + .5) * W + dx).toFixed(2)}px,${((-_v.y * .5 + .5) * H + dy).toFixed(2)}px) translate(-50%,-50%) ${extra}`;
+}
+const numTags = [], voltTags = [];
+for (let i = 0; i < N; i++) { numTags.push(tag('num' + (i === BAD ? ' bad' : ''), String(i + 1))); voltTags.push(tag('volt', '')); }
+const limitTag = tag('line-label', '3.0V · 이 아래는 과방전 영역');
+const IC = inside.position;
+const layerDefs = [
+  ['구리 집전체', '#c86a2e', (X.cu0 + X.cu1) / 2, -46], ['음극 (흑연)', '#5b6472', (X.cu1 + X.sep0) / 2, 0], ['분리막', '#f4f7ff', 0, -46],
+  ['양극', '#4a66b0', (X.sep1 + X.al0) / 2, 0], ['알루미늄 집전체', '#dfe6f0', (X.al0 + X.al1) / 2 + 0.15, 0]];
+const layerTags = layerDefs.map(([n, c]) => tag('layer', `<i style="background:${c}"></i>${n}`));
+const callDis = tag('call', '구리(Cu)가 녹아<br>전해질로 빠져나옴');
+const callDep = tag('call', '재충전 → 구리가 가지처럼 자라남 (석출)');
+const callShort = tag('call hot', '분리막 관통 · 미세 단락');
+
+/* =====================================================================
+   타임라인
+   0–8   ① 과방전: 모듈 전경, 9번 셀 전압 추락
+   8–18  ② 구리 용출: 셀 내부 단면
+   18–27 ③ 내부 단락: 재충전 → 덴드라이트 → 단락 · 자가방전
+   27–38 ④ 판정: 폐기 대상 · P1B96 / P1B70
+   ===================================================================== */
+const T = { in1: 8.5, in0: 9.0, out0: 26.6, out1: 27.2 };
+const hudV = t => t < T_SHORT ? lerp(1.02, 3.62, ss(t, T_CHG0, T_SHORT - 0.3)) : 3.62 - 1.55 * (1 - Math.exp(-(t - T_SHORT) / 1.1));
+const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+
+function update(t) {
+  const inWorldB = t >= T.in1 + 0.25 && t < T.out0 + 0.3;
+  pack.visible = !inWorldB; inside.visible = inWorldB;
+  const finale = t >= T.out0 + 0.3;
+
+  /* ---- pack ---- */
+  const v9 = lerp(baseV[BAD], 1.02, ss(t, 2.6, 5.4));
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5.2);
+  for (let i = 0; i < N; i++) {
+    const v = i === BAD ? v9 : baseV[i];
+    const grow = easeOut((t - 0.5 - i * 0.07) / 0.9);
+    const h = Math.max(0.001, v * BAR_K * grow);
+    bars[i].scale.y = h; bars[i].position.set(cellX(i), BAR_Y + h / 2, 0);
+    bars[i].visible = !finale;
+    if (i === BAD) {
+      const k = ss(v9, 3.25, 2.7);  // 3V 부근에서 녹색 → 적색
+      bars[i].material.emissive.setRGB(lerp(0.18, 1.0, k), lerp(0.89, 0.2, k), lerp(0.56, 0.16, k));
+      bars[i].material.emissiveIntensity = 1.25 + k * (0.9 + 0.7 * pulse);
+    }
+    voltTags[i].textContent = v.toFixed(2) + (i === BAD ? 'V' : '');
+  }
+  const badK = ss(t, 4.2, 5.6);
+  badMat.emissiveIntensity = finale ? 0.32 + 0.16 * pulse : badK * (0.3 + 0.25 * pulse);
+  const lift = finale ? 1.45 * ss(t, 28.2, 29.6) : 0;
+  cells[BAD].position.y = lift;
+  badLight.position.set(cellX(BAD), 0.4 + lift, 1.6); badLight.intensity = finale ? 2.2 + 1.2 * pulse : badK * (3.2 + 2.4 * pulse);
+  limit.visible = !finale; limit.material.opacity = 0.55 * ss(t, 1.6, 2.4);
+
+  /* ---- inside ---- */
+  const thin = ss(t, T_DIS0, T_DIS1);
+  const sx = lerp(1, 0.5, thin);
+  cuPlate.scale.x = sx; cuPlate.position.x = X.cu0 + (X.cu1 - X.cu0) * sx / 2;
+  cuMat.roughness = lerp(0.28, 0.7, thin); cuMat.color.setRGB(lerp(0.78, 0.5, thin), lerp(0.42, 0.24, thin), lerp(0.18, 0.1, thin));
+  updateCopper(t);
+  const sh = clamp((t - T_SHORT) / 0.25), since = t - T_SHORT;
+  const flick = 0.75 + 0.25 * Math.sin(t * 31) * Math.sin(t * 17.3);
+  spark.visible = sh > 0; spark.scale.setScalar(sh * (0.075 + 0.03 * flick) + (since > 0 ? 0.12 * Math.exp(-since * 5) : 0));
+  sparkLight.intensity = sh * (26 * flick + 60 * Math.exp(-Math.max(0, since) * 4));
+  halo.scale.setScalar(1.0 + 4.2 * ss(t, T_SHORT, T_SHORT + 2.4)); halo.material.opacity = sh * 0.6 * (0.8 + 0.2 * flick);
+  sepMat.emissiveIntensity = sh * 0.5 * ss(t, T_SHORT, T_SHORT + 2);
+  elec.visible = sh > 0;
+  for (let i = 0; i < NE; i++) {
+    const f = ((t * 0.9 + i / NE) % 1 + 1) % 1; dendA.getPoint(f, _p);
+    _s.setScalar(0.03 * Math.sin(f * Math.PI)); _m.compose(_p, _q, _s); elec.setMatrixAt(i, _m);
+  }
+  elec.instanceMatrix.needsUpdate = true;
+
+  /* ---- camera ---- */
+  if (!inWorldB && !finale) {
+    const ang = lerp(-0.5, 0.22, ss(t, 0, 8)) , rad = 12.6;
+    camPos.set(Math.sin(ang) * rad, 3.9, Math.cos(ang) * rad); camTgt.set(0, 1.75, 0);
+    const dive = ss(t, 7.2, 8.9);
+    a.set(cellX(BAD) + 0.5, 0.5, 2.3); b.set(cellX(BAD), 0.1, 0);
+    camPos.lerp(a, dive); camTgt.lerp(b, dive);
+  } else if (inWorldB) {
+    const k1 = ss(t, 8.7, 18), k2 = ss(t, 17.8, 20.2), k3 = ss(t, 23.4, 26.6);
+    camPos.set(lerp(-3.4, -2.2, k1), lerp(1.7, 1.2, k1), lerp(10.6, 9.7, k1)); camTgt.set(lerp(-0.2, -0.5, k1), -0.22, 0);
+    camPos.lerp(a.set(0.7, 1.3, 6.4), k2); camTgt.lerp(b.set(-0.35, 0.05, 0.4), k2);
+    camPos.lerp(a.set(0.5, 0.75, 4.5), k3); camTgt.lerp(b.set(-0.2, 0.15, 0.7), k3);
+    camPos.add(IC); camTgt.add(IC);
+  } else {
+    const k = ss(t, 27, 38);
+    camPos.set(lerp(0.6, 1.5, k), 3.5, 10.4); camTgt.set(2.35, 1.05, 0);
+  }
+  camera.position.copy(camPos); camera.lookAt(camTgt); camera.updateMatrixWorld();
+
+  /* ---- 3D 라벨 ---- */
+  const packLab = pack.visible ? (finale ? ss(t, 27.4, 28) : ss(t, 0.9, 1.7) * (1 - ss(t, 7.3, 8.0))) : 0;
+  for (let i = 0; i < N; i++) {
+    place(numTags[i], a.set(cellX(i), -0.3 + (i === BAD ? lift : 0), 1.32));
+    numTags[i].style.opacity = packLab;
+    const isBad = i === BAD, big = isBad && t > 4.4 && !finale;
+    voltTags[i].className = 'tag volt' + (big ? ' bad' : '');
+    place(voltTags[i], a.set(cellX(i), bars[i].position.y + bars[i].scale.y / 2, 0), 0, big ? -44 : -18);
+    voltTags[i].style.opacity = finale ? 0 : packLab * ss(t, 1.2 + i * 0.07, 1.7 + i * 0.07);
+  }
+  place(limitTag, a.set(-N * PITCH / 2 - 0.25, limit.position.y, 0), -160, 0);
+  limitTag.style.opacity = finale || !pack.visible ? 0 : vis(t, 2.0, 7.4);
+
+  layerDefs.forEach(([, , x, dy], i) => {
+    place(layerTags[i], a.set(x, SY / 2 + 0.32, 0).add(IC), 0, dy);
+    layerTags[i].style.opacity = inWorldB ? vis(t, 9.3 + i * 0.22, 18.2) : 0;
+  });
+  place(callDis, a.set(X.cu0, 0.2, 0.8).add(IC), -175, 0); callDis.style.opacity = inWorldB ? vis(t, 12.2, 17.9) : 0;
+  place(callDep, a.set(-1.0, 0.62, 0.95).add(IC), -40, -150); callDep.style.opacity = inWorldB ? vis(t, 19.8, 24.0) : 0;
+  place(callShort, a.copy(SHORT).add(IC), 150, 130); callShort.style.opacity = inWorldB ? vis(t, T_SHORT + 0.15, 26.8, 0.3) : 0;
+
+  /* ---- 2D 오버레이 ---- */
+  $('fade').style.opacity = Math.max(vis(t, T.in1 - 0.15, T.in0 + 0.35, 0.4), vis(t, T.out0 - 0.1, T.out1 + 0.3, 0.4), ss(t, 32.9, 33.5) * 0.9);
+  const ti = vis(t, 0.3, 7.4, 0.6);
+  $('title').style.opacity = ti; $('title').style.transform = `translateY(${(1 - ss(t, 0.3, 1.1)) * 24}px)`;
+  const step = t < 8.7 ? 0 : t < 18.2 ? 1 : t < 26.9 ? 2 : 3;
+  [...$('steps').children].forEach((s, i) => s.classList.toggle('on', i === step));
+  $('steps').style.opacity = ss(t, 0.8, 1.4) * (1 - ss(t, 32.9, 33.4));
+  const caps = [['cap1', 2.8, 7.5], ['cap2', 9.6, 17.9], ['cap3', 18.3, 24.0], ['cap4', 24.3, 26.6], ['cap5', 28.6, 32.9]];
+  for (const [id, s, e] of caps) { const o = vis(t, s, e, 0.4); $(id).style.opacity = o; $(id).style.transform = `translateY(${(1 - ss(t, s, s + 0.4)) * 18}px)`; }
+
+  // 재충전 HUD
+  const hud = $('hud'); hud.style.opacity = vis(t, 18.4, 26.6, 0.4);
+  const hv = hudV(Math.max(t, T_CHG0)), after = t >= T_SHORT;
+  $('hudV').textContent = hv.toFixed(2);
+  $('hudH').textContent = after ? '9번 셀 · 충전기 분리 후' : '9번 셀 · 충전기로 재충전';
+  $('hudS').textContent = after ? '▼ 스스로 방전' : '▲ 충전 중'; $('hudS').style.color = after ? '#ff453a' : '#2fe38f';
+  const px = tt => (tt - T_CHG0) / (26.6 - T_CHG0) * 510 + 5, py = v => 148 - (v - 0.8) / (3.9 - 0.8) * 140;
+  let d1 = '';
+  for (let tt = T_CHG0; tt <= Math.max(T_CHG0, Math.min(t, 26.6)); tt += 0.05) d1 += (d1 ? 'L' : 'M') + px(tt).toFixed(1) + ' ' + py(hudV(tt)).toFixed(1);
+  $('hudP').setAttribute('d', d1); $('hudP').setAttribute('stroke', after ? '#ff6a5e' : '#2fe38f');
+  const tc = clamp(t, T_CHG0, 26.6); $('hudD').setAttribute('cx', px(tc)); $('hudD').setAttribute('cy', py(hudV(tc)));
+
+  // 판정
+  const st = $('stamp'), sk = ss(t, 29.5, 29.85);
+  place(st, a.set(cellX(BAD), 0.85 + lift + 1.0, 0), 0, 0, `rotate(-7deg) scale(${lerp(1.9, 1, sk)})`);
+  st.style.opacity = finale ? sk * (1 - ss(t, 32.8, 33.2)) : 0;
+  for (const [id, s] of [['dtc1', 30.3], ['dtc2', 31.3]]) {
+    const el = $(id); el.style.opacity = ss(t, s, s + 0.45) * (1 - ss(t, 32.8, 33.2));
+    el.style.transform = `translateX(${(1 - easeOut((t - s) / 0.6)) * 70}px)`;
+  }
+  const fo = ss(t, 33.5, 34.2); $('final').style.opacity = fo; $('final').style.transform = `scale(${lerp(0.96, 1, easeOut((t - 33.5) / 1.2))})`;
+}
+
+window.renderFrame = t => { update(t); composer.render(); };
+await document.fonts.load('800 40px Pretendard', '가'); await document.fonts.load('700 40px Pretendard', '가');
+await document.fonts.load('600 40px Pretendard', '가'); await document.fonts.ready;
+window.renderFrame(0);
+window.ready = true;
+</script>
+</body>
+</html>
