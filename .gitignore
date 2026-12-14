@@ -8,3 +8,6 @@ Thumbs.db
 # 편집기
 .vscode/
 .idea/
+
+# 모션그래픽 빌드 의존성
+node_modules/

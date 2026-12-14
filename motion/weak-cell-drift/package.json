@@ -1,0 +1,8 @@
+{
+  "name": "weak-cell-drift",
+  "private": true,
+  "type": "module",
+  "description": "3D motion graphic: short trips + long parking -> the weakest cell drifts down",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": { "three": "^0.170.0", "pretendard": "^1.3.9" }
+}

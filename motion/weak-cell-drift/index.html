@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>짧은 동네 주행과 긴 주차 — 약한 셀만 계속 처집니다</title>
+<style>
+@font-face{font-family:Pretendard;font-weight:400;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2) format('woff2')}
+@font-face{font-family:Pretendard;font-weight:600;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2) format('woff2')}
+@font-face{font-family:Pretendard;font-weight:800;src:url(node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2) format('woff2')}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#060a12;font-family:Pretendard,sans-serif;color:#e8eef7}
+#stage{position:relative;width:1920px;height:1080px}
+canvas#gl{position:absolute;inset:0;width:1920px;height:1080px}
+.vignette{position:absolute;inset:0;background:
+  linear-gradient(180deg,rgba(6,10,18,.75) 0%,rgba(6,10,18,0) 16%,rgba(6,10,18,0) 62%,rgba(6,10,18,.92) 100%);pointer-events:none}
+.brand{position:absolute;left:56px;top:44px;display:flex;align-items:center;gap:14px;font-weight:600;font-size:24px;color:#9fb3c8;letter-spacing:.02em}
+.brand i{width:12px;height:26px;border-radius:3px;background:#2dd4bf;display:block;box-shadow:0 0 16px #2dd4bf}
+.note{position:absolute;left:56px;bottom:30px;font-size:17px;color:#5d7088}
+
+/* intro / outro */
+.center{position:absolute;left:0;right:0;text-align:center;opacity:0}
+#intro{top:120px}
+#intro .big{font-weight:800;font-size:92px;letter-spacing:-.02em;line-height:1.15}
+#intro .big b{color:#2dd4bf;font-variant-numeric:tabular-nums}
+#intro .mid{margin-top:18px;font-weight:600;font-size:46px;color:#c8d6e6}
+#intro .mid b{color:#fbbf24;font-variant-numeric:tabular-nums}
+#intro .q{margin-top:22px;font-size:32px;color:#8ea3ba}
+#outro{top:110px}
+#outro .l1{font-weight:600;font-size:40px;color:#c8d6e6}
+#outro .l2{margin-top:16px;font-weight:800;font-size:76px;letter-spacing:-.02em;line-height:1.2}
+#outro .l2 b{color:#f87171}
+
+/* captions */
+.cap{position:absolute;left:56px;bottom:84px;width:1180px;opacity:0}
+.cap .k{display:inline-block;font-weight:800;font-size:28px;padding:8px 20px;border-radius:999px;background:#12263a;color:#5eead4;border:1px solid #1f4a5c}
+.cap.warn .k{background:#3a1616;color:#fca5a5;border-color:#6b2424}
+.cap .m{margin-top:18px;font-weight:800;font-size:58px;line-height:1.22;letter-spacing:-.02em}
+.cap .m b{color:#fbbf24}
+.cap.warn .m b{color:#f87171}
+.cap .s{margin-top:14px;font-size:30px;line-height:1.45;color:#a9bbcf}
+
+/* HUD */
+#hud{position:absolute;right:56px;top:44px;width:440px;padding:26px 28px;border-radius:22px;background:rgba(12,20,33,.82);border:1px solid #1e2d42;opacity:0}
+#chip{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:26px;padding:8px 18px;border-radius:999px;background:#12263a;color:#5eead4}
+#chip i{width:12px;height:12px;border-radius:50%;background:currentColor;display:block}
+#chip.park{background:#1b2030;color:#a5b4fc}
+#hud .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;font-size:24px;color:#93a6bd}
+#hud .row b{font-weight:800;font-size:34px;color:#e8eef7;font-variant-numeric:tabular-nums}
+#hud .row b.on{color:#5eead4}#hud .row b.off{color:#64748b}
+#hud .row b.bad{color:#f87171}#hud .row b.avg{color:#5eead4}
+#hud .sep{height:1px;background:#1e2d42;margin-top:18px}
+#chart{display:block;margin-top:16px;width:384px;height:170px}
+#hud .lg{display:flex;gap:22px;margin-top:8px;font-size:19px;color:#93a6bd}
+#hud .lg span::before{content:'';display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:8px;vertical-align:middle;background:#2dd4bf}
+#hud .lg span.w::before{background:#f87171}
+
+/* 3D-anchored labels */
+.tag{position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font-weight:600;font-size:22px;color:#9fb3c8;transform-origin:0 0}
+.tag span{display:block;transform:translate(-50%,-100%);padding:6px 14px;border-radius:10px;background:rgba(12,20,33,.85);border:1px solid #23344b}
+#tagWeak span{font-weight:800;font-size:26px;color:#fecaca;background:rgba(60,16,16,.9);border-color:#b91c1c}
+#tagWeak span::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:34px;background:#ef4444}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" width="1920" height="1080"></canvas>
+  <div class="vignette"></div>
+  <div class="brand"><i></i>배터리코치 · 하이브리드 배터리 이야기</div>
+
+  <div id="intro" class="center">
+    <div class="big">14년 동안 <b id="km">0</b>km</div>
+    <div class="mid">1년에 고작 <b id="kmy">0</b>km</div>
+    <div class="q">적게 탄 차인데, 배터리는 왜 약해졌을까요?</div>
+  </div>
+
+  <div class="cap" id="cap1"><span class="k">① 짧은 동네 주행</span>
+    <div class="m">전기 모터(<b>EV 모드</b>)로 달리고<br>금방 시동을 끕니다</div>
+    <div class="s">배터리는 쓰기만 하고, 충분히 채워지지 못합니다</div></div>
+  <div class="cap" id="cap2"><span class="k">② 긴 주차</span>
+    <div class="m">낮은 충전 상태로<br><b>며칠, 몇 주씩</b> 서 있습니다</div>
+    <div class="s">72개 셀은 스스로 방전되는 속도가 조금씩 다릅니다<br>셀 밸런싱(전압 맞춤)은 차가 켜져 있을 때만 일합니다</div></div>
+  <div class="cap" id="cap3"><span class="k">③ 다음 주행</span>
+    <div class="m">모든 셀이 똑같이 충전됩니다<br><b>벌어진 격차는 그대로</b></div>
+    <div class="s">셀 밸런싱이 다시 시작되지만<br>주행이 짧아 약한 셀은 따라잡지 못합니다</div></div>
+  <div class="cap warn" id="cap4"><span class="k">④ 같은 패턴의 반복</span>
+    <div class="m">주차가 길수록<br><b>가장 약한 셀 하나</b>만 계속 처집니다</div>
+    <div class="s">나머지 71개는 멀쩡한데, 하나만 혼자 내려갑니다</div></div>
+
+  <div id="outro" class="center">
+    <div class="l1">짧은 동네 주행 + 긴 주차</div>
+    <div class="l2"><b>가장 약한 셀 하나</b>가<br>혼자 아래로 처집니다</div>
+  </div>
+
+  <div id="hud">
+    <div id="chip"><i></i><span id="chipT">주행 중</span></div>
+    <div class="row"><span>BMS 셀 밸런싱</span><b id="bms" class="on">ON</b></div>
+    <div class="sep"></div>
+    <div class="row"><span>71개 셀 평균</span><b id="avg" class="avg">60%</b></div>
+    <div class="row"><span>가장 약한 셀</span><b id="weak" class="bad">60%</b></div>
+    <div class="row"><span>벌어진 격차</span><b id="gap">0%p</b></div>
+    <canvas id="chart" width="768" height="340"></canvas>
+    <div class="lg"><span>71개 셀 평균</span><span class="w">가장 약한 셀</span></div>
+  </div>
+
+  <div class="tag" id="tagBms"><span>BMS</span></div>
+  <div class="tag" id="tagMotor"><span>전기 모터</span></div>
+  <div class="tag" id="tagWeak"><span>가장 약한 셀</span></div>
+
+  <div class="note">※ 이해를 돕기 위한 개념도입니다. 충전 상태(%) 수치는 실측값이 아닌 예시입니다.</div>
+</div>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
